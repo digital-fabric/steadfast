@@ -101,18 +101,51 @@ module Steadfast
       end
     end
 
-    # Makes a StatementsNode containing the given statement.
+    # Makes a StatementsNode containing the given statements. The statements can
+    # be given as a StatementsNode, another type of node, or an array of nodes.
     #
-    # @param statements [Array<Ruby::Prism::Node>]
+    # @param statements [Array<Ruby::Prism::Node>, Ruby::Prism::Node]
     # @param location [Ruby::Prism::Location]
     # @return [Ruby::Prism::Node]
     def make_statements(statements, location: nil)
-      raise ArgumentError, "Not an array" if !statements.is_a?(Array)
-      raise ArgumentError, "Empty array given" if statements.size == 0
-      raise ArgumentError, "Invalid array given" if statements.any? { !it.is_a?(Ruby::Prism::Node) }
+      case statements
+      in Ruby::Prism::StatementsNode
+        statements
+      in Ruby::Prism::Node
+        n = make_node('(1)', location:)
+        Steadfast.rewrite(n.body, n.body => { body: [statements] })
+      in Array
+        raise ArgumentError, "Invalid array content" if statements.find { !it.is_a?(Ruby::Prism::Node) }
 
-      n = make_node('(1)', location:)
-      Steadfast.rewrite(n.body, n.body => { body: statements })
+        n = make_node('(1)', location:)
+        Steadfast.rewrite(n.body, n.body => { body: statements })
+      else
+        raise ArgumentError, "Invalid statements"
+      end      
+    end
+
+    # Makes a ParensNode Containing the given statements. The statements can be
+    # given as a StatementsNode, another type of node, or an array of nodes.
+    #
+    # @param statements [Array<Ruby::Prism::Node>, Ruby::Prism::Node]
+    # @param location [Ruby::Prism::Location]
+    # @return [Ruby::Prism::Node]
+    def make_parens(statements, location: nil)
+      case statements
+      in Ruby::Prism::StatementsNode
+        n = make_node('(1)', location:)
+        Steadfast.rewrite(n, n.body => statements)
+      in Ruby::Prism::Node
+        n = make_node('(1)', location:)
+        Steadfast.rewrite(n, n.body => { body: [statements] })
+      in Array
+        raise ArgumentError, "Invalid array content" if statements.find { !it.is_a?(Ruby::Prism::Node) }
+
+        n = make_node('(1)', location:)
+        Steadfast.rewrite(n, n.body => { body: statements })
+      else
+        raise ArgumentError, "Invalid statements"
+      end      
     end
 
     # Makes a constant node.

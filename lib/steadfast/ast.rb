@@ -140,9 +140,9 @@ module Steadfast
       end
     end
 
-    # Translates the given AST by inserting a backtrace translation rescue
-    # block. All method and lambda definitions will be rewritten to include
-    # backtrace translation, as well as the top-level node.
+    # Rewrites the given AST, wrapping it with a rescue block that translates
+    # the exception backtrace. All method and lambda definitions will be
+    # rewritten to include backtrace translation, as well as the top-level node.
     #
     # @param ast [Ruby::Prism::Node]
     # @return [Ruby::Prism::Node]
@@ -164,20 +164,17 @@ module Steadfast
       end
     end
 
-    # Returns an AST wrapping the given statements with a rescue block that
+    # Returns an AST wrapping the given node with a rescue block that
     # translates an unhandled exception's backtrace for source mapping purposes.
     # If the given node is anything other than a StatementsNode, it is wrapped
     # in a StatementsNode.
     #
-    # @param statements [Ruby::Prism::Node]
+    # @param node [Ruby::Prism::Node]
     # @return [Ruby::Prism::Node]
-    def eval_ast_wrapper_ast(statements)
-      if !statements.is_a?(Ruby::Prism::StatementsNode)
-        statements = Steadfast.make_statements([statements])
-      end
+    def eval_ast_wrapper_ast(node)
       Steadfast.quote(binding) {
         begin
-          unquote(statements)
+          unquote(node)
         rescue Exception => e
           e.set_backtrace(Steadfast::SourceMapping.translate_backtrace(e.backtrace))
           raise

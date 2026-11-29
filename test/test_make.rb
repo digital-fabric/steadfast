@@ -308,3 +308,75 @@ class MakeConstantTest < Minitest::Test
     assert_raises(SyntaxError) { make_constant('A D') }
   end
 end
+
+class MakeStatementsTest < Minitest::Test
+  include Steadfast::Make
+
+  def test_make_statements
+    n = Steadfast.quote(nil) { 42 }
+    n2 = Steadfast.make_statements(n)
+    assert_kind_of Ruby::Prism::IntegerNode, n
+    assert_kind_of Ruby::Prism::StatementsNode, n2
+    assert_equal 42, Steadfast.eval_ast(n)
+    assert_equal 42, Steadfast.eval_ast(n2)
+
+    n = Steadfast.quote(nil) { 42; 43 }
+    n2 = Steadfast.make_statements(n)
+    assert_kind_of Ruby::Prism::StatementsNode, n2
+    assert_equal n, n2
+
+    buf = []
+    s1 = Steadfast.quote(binding) { buf << 42 }
+    s2 = Steadfast.quote(binding) { buf << 43; :foo }
+    n2 = Steadfast.make_statements([s1, s2])
+    assert_kind_of Ruby::Prism::StatementsNode, n2
+    assert_equal :foo, Steadfast.eval_ast(n2, binding:)
+    assert_equal [42, 43], buf
+
+    n2 = Steadfast.make_statements([])
+    assert_kind_of Ruby::Prism::StatementsNode, n2
+    assert_nil Steadfast.eval_ast(n2)
+  end
+
+  def test_make_statements_invalid_statements
+    assert_raises(ArgumentError) { Steadfast.make_statements(nil) }
+    assert_raises(ArgumentError) { Steadfast.make_statements('1QD') }
+    assert_raises(ArgumentError) { Steadfast.make_statements([:foo]) }
+  end
+end
+
+class MakeParensTest < Minitest::Test
+  include Steadfast::Make
+
+  def test_make_parens
+    n = Steadfast.quote(nil) { 42 }
+    n2 = Steadfast.make_parens(n)
+    assert_kind_of Ruby::Prism::IntegerNode, n
+    assert_kind_of Ruby::Prism::ParenthesesNode, n2
+    assert_equal 42, Steadfast.eval_ast(n)
+    assert_equal 42, Steadfast.eval_ast(n2)
+
+    n = Steadfast.quote(nil) { 42; 43 }
+    n2 = Steadfast.make_parens(n)
+    assert_kind_of Ruby::Prism::ParenthesesNode, n2
+    assert_equal 43, Steadfast.eval_ast(n2)
+
+    buf = []
+    s1 = Steadfast.quote(binding) { buf << 42 }
+    s2 = Steadfast.quote(binding) { buf << 43; :foo }
+    n2 = Steadfast.make_parens([s1, s2])
+    assert_kind_of Ruby::Prism::ParenthesesNode, n2
+    assert_equal :foo, Steadfast.eval_ast(n2, binding:)
+    assert_equal [42, 43], buf
+
+    n2 = Steadfast.make_parens([])
+    assert_kind_of Ruby::Prism::ParenthesesNode, n2
+    assert_nil Steadfast.eval_ast(n2)
+  end
+
+  def test_make_parens_invalid_statements
+    assert_raises(ArgumentError) { Steadfast.make_parens(nil) }
+    assert_raises(ArgumentError) { Steadfast.make_parens('1QD') }
+    assert_raises(ArgumentError) { Steadfast.make_parens([:foo]) }
+  end
+end
