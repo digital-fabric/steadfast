@@ -42,7 +42,7 @@ module Steadfast
     #
     # @param binding [Binding, nil] binding for unquote computation
     # @return [Ruby::Prism::Node] quoted code
-    def quote(binding, &block)
+    def quote(binding = nil, &block)
       raise Steadfast::Error, "No block given" if !block
 
       ast = Steadfast.to_ast(block)

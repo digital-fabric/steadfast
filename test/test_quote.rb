@@ -9,37 +9,37 @@ class QuoteTest < Minitest::Test
   def bar(x); [x]; end
 
   def test_quote_no_unquote
-    n = quote(nil) { 1 }
+    n = quote { 1 }
     assert_kind_of Ruby::Prism::IntegerNode, n
     assert_equal 1, Steadfast.eval_ast(n)
 
-    n = quote(nil) { true }
+    n = quote { true }
     assert_kind_of Ruby::Prism::TrueNode, n
     assert_equal true, Steadfast.eval_ast(n)
 
-    n = quote(nil) { nil }
+    n = quote { nil }
     assert_kind_of Ruby::Prism::NilNode, n
     assert_nil Steadfast.eval_ast(n)
 
-    n = quote(nil) { [1] }
+    n = quote { [1] }
     assert_kind_of Ruby::Prism::ArrayNode, n
     assert_equal [1], Steadfast.eval_ast(n)
 
-    n = quote(nil) { 'abc' }
+    n = quote { 'abc' }
     assert_kind_of Ruby::Prism::StringNode, n
     assert_equal 'abc', Steadfast.eval_ast(n)
 
-    n = quote(nil) { "abc#{'def'}" }
+    n = quote { "abc#{'def'}" }
     assert_kind_of Ruby::Prism::InterpolatedStringNode, n
     assert_equal 'abcdef', Steadfast.eval_ast(n)
 
-    n = quote(nil) { foo }
+    n = quote { foo }
     assert_kind_of Ruby::Prism::CallNode, n
     assert_equal :foo, Steadfast.eval_ast(n, receiver: self)
   end
 
   def test_quote_no_unquote_multiple_statements
-    n = quote(nil) { 1; :foo }
+    n = quote { 1; :foo }
     assert_kind_of Ruby::Prism::StatementsNode, n
     assert_equal "1\n:foo", Steadfast.to_source(n)
   end
@@ -98,9 +98,9 @@ class QuoteTest < Minitest::Test
   end
 
   def test_quote_unquote_invalid_args
-    assert_raises(ArgumentError) { quote(nil) { unquote(1, 2) } }
-    assert_raises(ArgumentError) { quote(nil) { unquote(1) { 2 } } }
-    assert_raises(ArgumentError) { quote(nil) { unquote() } }
+    assert_raises(ArgumentError) { quote { unquote(1, 2) } }
+    assert_raises(ArgumentError) { quote { unquote(1) { 2 } } }
+    assert_raises(ArgumentError) { quote { unquote() } }
   end
 
   def test_quote_unquote_node
@@ -268,9 +268,9 @@ class QuoteScenarioInlineSimple < Minitest::Test
       end
     }
     replacements = {
-      foo: Steadfast.quote(nil) { 3 },
-      bar: Steadfast.quote(nil) { 2 + 2 },
-      baz: Steadfast.quote(nil) { buf << :a; buf << :b; :c },
+      foo: Steadfast.quote { 3 },
+      bar: Steadfast.quote { 2 + 2 },
+      baz: Steadfast.quote { buf << :a; buf << :b; :c },
     }
 
     # naive inlining
