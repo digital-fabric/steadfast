@@ -1,43 +1,9 @@
-# 2026-11-28 Idea
-
-Working with LLMs by giving them models of things and telling them to apply
-those models to specific use cases. Workflow
-
-1. Prepare a model piece of code, maybe with some comment annotations, for
-   example:
-
-  ```ruby
-  # Benchmark model: lorep ipsum... specific model prompt
-  # 
-  # How to use this model blah blah blah. Explanation of the different
-  # placeholders in the benchmark.
-
-  require 'bundler/inline'
-  gemfile do
-    ...
-  end
-  require 'benchmark/ips'
-
-  # @setup
-  # 
-  # here goes all the setup code, state and method definitions. The interface
-  # for each benchmark case should be a method, which may take any number of
-  # arguments.
-  def foo
-  end
-
-  def bar
-  end
-
-  Benchmark.ips do |x|
-    ...s
-  end
-  ```
-
 # Immediate
 
-- Sourcifier:
-  - Add support for , PreExecutionNode/PostExecutionNode
+- [ ] Rename `Steadfast::AST` to `Steadfast::Core`
+- [ ] Rename test_steadfast.rb to test_core.rb
+- [?] API change: make_node, make_xxx methods - make location explicit, it always
+      needs to be given when calling these methods.
 
 - Refactor test utility methods:
   - capture_exception

@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module Steadfast
-  module AST
+  module Core
     # Returns an AST for the given object.
     #
     # @param obj [Proc, Method, UnboundedMethod, Ruby::Prism::Node]
@@ -127,7 +127,7 @@ module Steadfast
         # However, while `eval` respects a starting lineno set to 0, Prism does
         # not, which can lead to off-by-one lineno in exception backtraces for
         # synthetic ASTs.
-        ["(steadfast-#{SecureRandom.hex(4)})", 1]
+        [generate_steadfast_filename, 1]
       in :caller
         # Wwhen source_location is not nil, we do decrement the start lineno.
         # Hopefully some day this wart will be removed from Ruby.G
@@ -180,6 +180,12 @@ module Steadfast
           raise
         end
       }
+    end
+
+    def generate_steadfast_filename
+      @last_filename_id ||= 0
+      @last_filename_id += 1
+      "(steadfast-#{@last_filename_id.to_s(16)})"
     end
 
     # Finds the AST for the given proc. This method is currently not in use, but

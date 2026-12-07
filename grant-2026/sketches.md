@@ -2357,7 +2357,8 @@ infect_an_assertion :assert_empty, :must_be_empty, :unary
 ```
 
 So this works is that we're calling `infect_an_assertion` in order to generate a
-method definition, according to the given arguments. We can think more in terms of a template, that can be specialized by applying arguments:
+method definition, according to the given arguments. We can think more in terms
+of a template, that can be specialized by applying arguments:
 
 ```ruby
 def infect_an_assertion(meth, new_name, dont_flip = false)
@@ -2877,3 +2878,309 @@ rescue Exception => e
 end
 ```
 
+# 2026-11-29
+
+A general-purpose inline tool:
+
+```ruby
+# high-level
+Steadfast.inline(ast, { foo: foo_ast, bar: bar_ast, ** })
+
+# low-level
+inline_call_node(node, inlined_body, **opts)
+
+def inline_call_node(node, target, lvar_prefix:)
+  args_map = inline_args_map(node, target, lvar_prefix)
+  Steadfast.quote {
+    (
+      unquote(inline_args_setup_code(args_map))
+      unquote(inline_rewrite_target(target, args_map, lvar_prefix))
+    )
+  }
+end
+
+def inline_args_map(call_node, target, lvar_prefix)
+  # pull parameters from call node:
+  # - requireds([RequiredParameterNode]) name(Symbol)
+  # - optionals([OptionalParameterNode]) name(Symbol), value(Node)
+  # - rest(restParameterNode) name
+  # - posts([RequiredParameterNode]) name
+  # - keywords([RequiredKeywordParameterNode, OptionalKeywordParameterNode]) name, value(Node) (for OptionalKeywordParameterNode)
+  # - keyword_rest(KeywordRestParameterNode) name
+  # - block(BlockParameterNode)
+
+  map = { pargs: {}, kwargs: {} }
+  params = case target
+  when Ruby::Prism::DefNode
+    target.parameters
+  when Ruby::Prism::LambdaNode
+    target.parameters&.parameters
+  else
+    raise Steadfast::Error, "Invalid inline target"
+  end
+  return map if !params
+
+  add_arg = ->(submap, node) {
+    name = node.name
+    submap[name] = {
+      inlined_name: :"__#{lvar_prefix}_#{name}__"
+      node:,
+      value: node.respond_to?(:value) ? node.value : nil
+    }
+  }
+
+  args = call_node.arguments.arguments.dup
+
+  params.requireds.each { |a|
+    
+  }
+  
+  params.requireds.each { add_arg.(map[:pargs], it) }
+  params.optionals.each { add_arg.(map[:pargs], it) }
+  params.rest && add_arg.(map[:pargs], params.rest)
+  params.posts.each { add_arg.(map[:pargs], it) }
+  params.keywords.each { add_arg.(map[:kwargs], it) }
+  params.keyword_rest && add_arg.(map[:kwargs], params.keyword_rest)
+  map
+end
+```
+
+Rewriting params with arg values:
+
+- Separate pargs, kwargs
+- For pargs
+  - optionally (strict mode):
+    - count minimum number of expected pargs: requireds + oposts
+    - raise if number of pargs less than that
+  - do a multi lvar assignment: `__a, __b, *__c, __d = [...]`, where the left
+    side is composed of the positional parameters, the right side scomposed of
+    the given positional args.
+- for kwargs
+  - optionally (strict mode):
+    - check required kwargs
+    - raise if missing kwargs
+  - do a pattern match: `{...} in { x: __x, y: __y }`, where the left side is
+    composed of the given kwargs, the right side of the keyword parameters.
+
+So, first of all we need to be able to separate positional and keyword
+args/params:
+
+```ruby
+# parameters
+params = {
+  positional: [*params.requireds, *params.optionals, params.rest, *params.posts].compact,
+  keyword:    [*params.keywords, params.keyword_rest].compact
+}
+
+# args
+args = arguments.arguments.each_with_object({ positional: [], keyword: []}) do |a, h|
+  case a
+  when Ruby::Prism::KeywordHashNode
+    a.elements.each { |e| h[:keyword] << e }
+  else
+    h[:positional] << a
+  end
+end
+```
+
+# 2026-12-01
+
+## Function call inlining API
+
+Low-level API: quote a method/proc body inline, replacing a call node:
+
+```ruby
+node2 = Steadfast.inline_call_node(node, target_ast, lvar_prefix:)
+```
+
+And a high-level API: replace call nodes in a given AST, with hash mapping
+method names to method/proc bodies, or a block:
+
+```ruby
+# with a hash
+ast2 = Steadfast.inline(ast, foo: lambda_foo_ast, bar: lambda_bar_ast)
+
+# with a block
+ast2 = Steadfast.inline(ast) { lambda_foo_ast }
+```
+
+The high-level API is based on the low-level API:
+
+```ruby
+def inline(ast, ctx = nil, **replacements, &block)
+  ctx ||= { inline_idx: 0 }
+  Steadfast.rewrite(ast) do |n|
+    next n if !(n in Ruby::Prism::CallNode)
+
+    # simplified argument checking
+    target = replacements[n.name] || block.(n, ctx)
+    next n if !target || target == n
+
+    Steadfast.inline_call_node(n, target, lvar_prefix: "__#{ctx[:inline_idx] += 1}_")
+  end
+end
+```
+
+## Inlining - Options and features
+
+Some of the features we want:
+
+- Automatic rewriting of local variable names
+- Support for rescue, ensure etc blocks (BeginNode)
+- Support for passing a block (?)
+- Optional arity check
+
+# 2026-12-04
+
+## Automatic rewriting and caching of blocks
+
+We can imagine passing a block to some method that needs to rewrite the given
+block. Since each time the actual given block will be a different Proc instance,
+we can cache according to `block.source_range` (available in Ruby >= 4.1). We'll
+need to extract the source range info from it - path, start line/col, end
+line/col in order to have a unique cache key.
+
+We can provide some general caching API, where the given key is a Proc/Method,
+from which we extract the source range, and from which we build a key:
+
+```ruby
+sr = proc.source_range
+key = [sr.absolute_path, sr.start_line, sr.start_column]
+```
+
+The API:
+
+```ruby
+def Steadfast.cache_by_location(obj, cache_map)
+  raise if !block_given?
+
+  cache_map[cache_key_from_obj(obj)] ||= yield
+end
+
+def cache_key_from_obj(obj)
+  case obj
+  when Proc, Method
+    sr = obj.source_range
+    "#{sr.absolute_path}:#{sr.start_line}:#{sr.start_column}"
+  else
+    obj
+  end
+end
+```
+
+Usage example:
+
+```ruby
+OPTIMIZE_CACHE = {}
+
+def optimize(&block)
+  Steadfast.cache_by_location(block, OPTIMIZE_CACHE) { optimize_proc(block) }
+end
+
+def optimize_proc(proc)
+  ast = Steadfast.to_ast(proc)
+  ast2 = Steadfast.rewrite(ast) { |n| optimize_it(n) }
+  Steadfast.eval_ast(ast2)
+end
+```
+
+# 2026-12-05
+
+## Node Selector
+
+A DSL on top of `Steadfast.find`:
+
+```ruby
+Steadfast.select(ast) { call(receiver: nil) >> :block >> [] >> statements }
+```
+
+`call(receiver: nil)` - select a call node with receiver set to null
+`:block` - select its `block` attribute
+`[]` - traverse any number of nodes, any depth
+`statements` - select a statements node
+
+The block code has the following AST shape:
+
+```
+>>(
+  >>(
+    >>(
+      call(receiver: nil),
+      :block
+    ),
+    []
+  ),
+  statements
+)
+```
+
+# 2026-12-06
+
+Interesting video on Clojure macros:
+
+https://www.youtube.com/watch?v=HXfDK1OYpco
+
+`defmacro` - defines a macro
+`macroexpand` - returns the expanded AST
+
+Example usage (after the video):
+
+```ruby
+# the macro defines a method
+defmacro(:only_ints?) { |*args| args.all? { it.is_a?(Integer) } }
+only_ints?(1, 2, 3, 4) #=> true
+
+defmacro(:my_when) { |test, __block_node__:|
+  if unquote(test)
+    unquote(__block_node__.body)
+  end
+  nil
+}
+
+my_when(true) { 42 }
+
+macroextend(:my_when) do
+```
+
+# 2026-12-07
+
+## Syntropy router
+
+```ruby
+def make_routing_level_select_expr(segment_index, entry)
+  if entry[:handler] && !entry[:children]
+    if entry[:wildcard]
+      Steadfast.quote(binding) {
+        rest = segments.size > unquote(segment_index + 1) ?
+          segments[unquote(segment_index)..-1].join('/') : nil  
+        params[:__rel_path__] = rest
+        @dynamic_map[unquote(entry[:url])]
+      }
+    else
+      Steadfast.quote(binding) {
+        segments.size > unquote(segment_index + 1) ?
+          nil : @dynamic_map[unquote(entry[:url])]
+      }
+    end
+  elsif entry[:children]
+    Steadfast.quote {
+      __.case((s = segments[unquote(segment_index)])) {
+        unquote entry[:children].map { |e|
+          __.when(unquote(e[:name])) {
+            unquote {
+              if e[:handler]
+                quote { @dynamic_map[unquote[e[:url]]] }
+              else
+                make_routing_level_select_expr(segment_index + 1, e)
+              end
+            }
+          }
+          __.else { nil }
+        }
+      }
+    }
+  else
+    Steadfast.quote { nil }
+  end
+end
+```

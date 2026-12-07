@@ -242,3 +242,5 @@ I've also published a blog post describing the work done.
   - translate_backtrace:
 - [v] Refactor core methods under `module Steadfast::AST`
 
+# 2026-11-29
+

@@ -2,7 +2,7 @@
 
 require 'securerandom'
 
-require 'steadfast/ast'
+require 'steadfast/core'
 require 'steadfast/source_mapping'
 require 'steadfast/sourcifier'
 require 'steadfast/visitor'
@@ -30,7 +30,7 @@ module Steadfast
   end
 
   class << self
-    include Steadfast::AST
+    include Steadfast::Core
     include Steadfast::Make
     include Steadfast::Quote
   end
