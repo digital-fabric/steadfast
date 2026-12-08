@@ -230,7 +230,7 @@ class MakeLiteralTest < Minitest::Test
     assert_equal [:foo, { bar: 'baz' }], Steadfast.eval_ast(n)
   end
 
-  def test_make_literal_array
+  def test_make_array
     n = make_array([1, 2, 3])
     assert_kind_of Ruby::Prism::ArrayNode, n
     assert_equal [1, 2, 3], Steadfast.eval_ast(n)
@@ -247,7 +247,14 @@ class MakeLiteralTest < Minitest::Test
     assert_raises(ArgumentError) { make_array([Object.new]) }
   end
 
-  def test_make_literal_hash
+  def test_make_array_with_nodes
+    x = 4
+    n = make_array([1, Steadfast.quote { :foo }, Steadfast.quote { x + 3 }])
+    assert_kind_of Ruby::Prism::ArrayNode, n
+    assert_equal [1, :foo, 7], Steadfast.eval_ast(n, binding:)
+  end
+
+  def test_make_hash_with_hash
     n = make_hash({ 1 => 2 })
     assert_kind_of Ruby::Prism::HashNode, n
     assert_equal({ 1 => 2 }, Steadfast.eval_ast(n))
@@ -261,6 +268,25 @@ class MakeLiteralTest < Minitest::Test
     assert_equal({ a: [1, 2, 3], b: { c: 'd' } }, Steadfast.eval_ast(n))
   end
 
+  def test_make_hash_with_keyword_hash_node
+    call_node = Steadfast.quote { foo(a: 1, (b + c) => (c + d)) }
+    kw_hash_node = call_node.arguments.arguments[0]
+    assert_kind_of Ruby::Prism::KeywordHashNode, kw_hash_node
+    n = make_hash(kw_hash_node)
+    assert_kind_of Ruby::Prism::HashNode, n
+    assert_source_match "{ a: 1, (b + c) => (c + d) }", Steadfast.to_source(n)
+  end
+
+  def test_make_hash_with_hash_containing_nodes
+    h = {
+      Steadfast.quote { :foo } => Steadfast.quote { 42 },
+      bar: Steadfast.quote { "43" }
+    }
+    n = make_hash(h)
+    assert_kind_of Ruby::Prism::HashNode, n
+    assert_equal({ foo: 42, bar: "43" }, Steadfast.eval_ast(n))
+  end
+  
   def test_make_literal_class_module
     n = make_literal(String)
     assert_kind_of Ruby::Prism::ConstantReadNode, n

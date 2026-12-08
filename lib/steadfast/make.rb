@@ -58,29 +58,37 @@ module Steadfast
       raise ArgumentError, "Not an array" if !array.is_a?(Array)
 
       n = make_node('[]', location:)
-      Steadfast.rewrite(n, n => { elements: array.map { make_literal(it, location:) } })
+      Steadfast.rewrite(n, n => { elements: array.map {
+        it.is_a?(Ruby::Prism::Node) ? it : make_literal(it, location:)
+      }})
     end
 
     # Makes a literal hash node.
     #
-    # @param hash [Hash]
+    # @param hash [Hash, Ruby::Prism::KeywordHashNode]
     # @param location [Ruby::Prism::Location]
     # @return [Ruby::Prism::Node]
     def make_hash(hash, location: nil)
-      raise ArgumentError, "Not a hash" if !hash.is_a?(Hash)
-
-      n = make_node('{ x => 1 }', location:)
-      assoc_node = n.elements[0]
-      elements = hash.map { |k, v|
-        Steadfast.rewrite(
-          assoc_node,
-          assoc_node => {
-            key: make_literal(k, location:),
-            value: make_literal(v, location:)
-          }
-        )
-      }
-      Steadfast.rewrite(n, n => { elements: })
+      case hash
+      when Ruby::Prism::KeywordHashNode
+        n = make_node('{ x => 1 }', location: location || hash)
+        n.copy(elements: hash.elements)
+      when Hash
+        n = make_node('{ x => 1 }', location: location)
+        assoc_node = n.elements[0]
+        elements = hash.map { |k, v|
+          Steadfast.rewrite(
+            assoc_node,
+            assoc_node => {
+              key:    k.is_a?(Ruby::Prism::Node) ? k : make_literal(k, location:),
+              value:  v.is_a?(Ruby::Prism::Node) ? v : make_literal(v, location:)
+            }
+          )
+        }
+        Steadfast.rewrite(n, n => { elements: })
+      else
+        raise ArgumentError, "Not a hash or KeyWordHashNode"
+      end
     end
 
     # Makes a literal value node.
