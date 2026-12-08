@@ -402,6 +402,9 @@ class QuoteScenarioTestDSLTest < Minitest::Test
       }
     }
     ast2 = ast2.block.body if ast2.is_a?(Steadfast::P::CallNode)
+    puts '*' * 40
+    puts format_src(Steadfast.to_source(ast2))
+    puts
 
     Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
   end
