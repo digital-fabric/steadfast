@@ -10,8 +10,6 @@ end
 require 'steadfast'
 require 'benchmark/ips'
 
-include Steadfast::Quote
-
 def source_location(node)
   [(node.send(:source).__filename__ || raise('No filename set')), node.location.start_line]
 end
