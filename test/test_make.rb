@@ -116,21 +116,6 @@ class MakeDefTest < Minitest::Test
     assert_equal 'foo', o.foo
   end
 
-  def capture_exception
-    yield
-    nil
-  rescue => e
-    e
-  end
-
-  def bt_entry_location(entry)
-    if (m = entry.match(/^([^\:]+)\:(\d+)/))
-      [m[1], m[2].to_i]
-    else
-      nil
-    end
-  end
-
   def test_make_def_location
     e_line = __LINE__ + 2
     l1 = -> {

@@ -270,21 +270,6 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     Steadfast.eval_ast(ast2, binding: l.binding)
   end
 
-  def capture_exception
-    yield
-    nil
-  rescue => e
-    e
-  end
-
-  def bt_entry_location(entry)
-    if (m = entry.match(/^([^\:]+)\:(\d+)/))
-      [m[1], m[2].to_i]
-    else
-      nil
-    end
-  end
-
   def test_inlined_ast_source_mapping
     l = ->(x) do
       case x

@@ -139,14 +139,6 @@ class SourcifierSourceMapTest < Minitest::Test
     e
   end
 
-  def bt_entry_location(entry)
-    if (m = entry.match(/^([^\:]+)\:(\d+)/))
-      [m[1], m[2].to_i]
-    else
-      nil
-    end
-  end
-
   def test_sourcemap_inlined_lambda_exception_backtrace
     l = inlined_lambda(L1)
 

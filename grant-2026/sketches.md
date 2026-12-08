@@ -3184,3 +3184,191 @@ def make_routing_level_select_expr(segment_index, entry)
   end
 end
 ```
+
+## Papercraft Template compiler
+
+We need to only treat the children of a StatementsNode
+
+```ruby
+def rewrite_template_ast(ast)
+  html_buffer = +''
+  Steadfast.rewrite(ast) do |n, &b|
+    if n in Ruby::Prism::StatementsNode
+      rewrite_template_statements(html_buffer, n, flush_at_end: n == ast.body)
+    else
+      n
+    end
+  end
+end
+
+def rewrite_template_statements(html_buffer, node, flush_at_end:)
+  statements = []
+  node.body.each { |n|
+    if n in Ruby::Prism::CallNode(receiver: nil)
+      html_buffer << "<#{n.name}>"
+      if n.block
+        statements << rewrite_template_statements(html_buffer, n)
+      elsif n.arguments && n.arguments.arguments.size == 1
+        arg = n.arguments.arguments[0]
+        if is_literal_value?(arg)
+          html_buffer << ERB::Escape.html_escape(Steadfast.eval_ast(arg))
+        else
+          flush_html_buffer(statements, html_buffer)
+          statements << Steadfast.quote(binding) { __buffer__ << ERB::Escape.html_escape(unquote(arg)) }
+        end
+      end
+      html_buffer << "</#{n.name}>"
+    else
+      flush_html_buffer(statements, html_buffer)
+      statements << n
+    end
+  }
+  flush_html_buffer(statements, html_buffer) if flush_at_end
+  
+  Steadfast.make_statements(statements)
+end
+
+def flush_html_buffer(statements, html_buffer)
+  return if html_buffer.empty?
+
+  statements << Steadfast.quote { __buffer__ << unquote(html_buffer) }
+  html_buffer.clear
+end
+```
+
+# 2026-12-08
+
+## A tool for replacing local variables with values
+
+```ruby
+ast = Steadfast.to_ast(->(x) { x + 3 })
+ast2 = Steadfast.rewrite_local_vars(ast, x: 4)
+Steadfast.eval_ast(ast2) #=> 7
+```
+
+## What about partial evaluation?
+
+Two tools:
+
+- `Steadfast::Evaluate.static_node?(node)`
+- `Steadfast::Evaluate.partial_eval(node)`
+
+```ruby
+def static_node?(node)
+  case node
+  when P::IntegerNode, P::FloatNode, P::StringNode, P::SymbolNode
+    true
+  when P::ArrayNode
+    node.elements.all? { static_node?(it) }
+  when P::HashNode
+    node.elements.all? {
+      it.is_a?(P::AssocNode) && static_node?(it.key) && static_node?(it.value)
+    }
+  else
+    false
+  end
+end
+```
+
+```ruby
+def partial_eval(ast)
+  Steadfast.rewrite(ast) do |n, &b|
+    case node
+    when P::CallNode
+      return node if !static_call_node?(node)
+        
+      value = Steadfast.eval_ast(node)
+      Steadfast.make_literal(value)
+    when P::IfNode
+      return node if !(static_node?(node.predicate))
+      
+      value = Steadfast.eval_ast(node.predicate)
+      if !!value
+        Steadfast.rewrite(node.statements, &b)
+      elsif node.subsequent.is_a?(P::ElseNode)
+        Steadfast.rewrite(node.subsequent.statements, &b)
+      elsif node.subsequent.is_a?(P::IfNode)
+        subsequent2 = Steadfast.rewrite(node.subsequent, &b)
+        if subsequent2.is_a?(P::IfNode)
+          # change elsif to if
+          if_node = Steadfast.make_node("if 1\na\nelse\nend", location: node.subsequent)
+          if_node.copy(
+            predicate: subsequent2.predicate,
+            statements: subsequent2.statements,
+            subsequent: subsequent2.subsequent
+          )
+        else
+          subsequent2
+        end
+      end
+    end
+  end
+end
+
+def static_call_node?(node)
+  return false if !static_node?(node.receiver)
+  return false if node.arguments&.arguments.any? { !static_node?(it) }
+  true
+end
+```
+
+## Revisiting the M*initest eval example
+
+Minitest has this bit of code:
+
+```ruby
+
+
+def infect_an_assertion meth, new_name, dont_flip = false # :nodoc:
+  block = dont_flip == :block
+  dont_flip = false if block
+
+  self.class_eval <<-EOM, __FILE__, __LINE__ + 1
+    def #{new_name}(*args, **kws)
+      raise "Calling ##{new_name} outside of test." unless ctx
+      case
+      when #{!!dont_flip} then
+        ctx.#{meth}(target, *args, **kws)
+      when #{block} && Proc === target then
+        ctx.#{meth}(*args, **kws, &target)
+      else
+        ctx.#{meth}(args.first, target, *args[1..-1], **kws)
+      end
+    end
+  EOM
+end
+```
+
+The whole logic could be expressed using nested quote/unquote:
+
+```ruby
+def infect_an_assertion meth, new_name, dont_flip = false # :nodoc:
+  block = dont_flip == :block
+  dont_flip = false if block
+
+  ast = Steadfast.quote {
+    __.def(unquote(new_name)) { |*args, **kws|
+      raise unquote("Calling ##{new_name} outside of test.") unless ctx
+
+      unquote {
+        case
+        when !!dont_flip then
+          Steadfast.quote { ctx.__.call(unquote(meth), target, *args, **kws) }
+        when block
+          Steadfast.quote {
+            if Proc === target
+              ctx.__.call(unquote(meth), *args, **kws, &target)
+            else
+              ctx.__.call(unquote(meth), args.first, target, *args[1..-1], **kws)
+            end
+          }
+        else
+          Steadfast.quote {
+            ctx.__.call(unquote(meth), args.first, target, *args[1..-1], **kws)
+          }
+        end
+      }
+    }
+  }
+end
+```

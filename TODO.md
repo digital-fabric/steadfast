@@ -1,16 +1,7 @@
 # Immediate
 
-- [ ] Rename `Steadfast::AST` to `Steadfast::Core`
-- [ ] Rename test_steadfast.rb to test_core.rb
 - [?] API change: make_node, make_xxx methods - make location explicit, it always
       needs to be given when calling these methods.
-
-- Refactor test utility methods:
-  - capture_exception
-  - bt_entry_location
-- Add support for :__nop__ return value of unquote block
-
-# Next
 
 - More quote scenarios in test/test_quote.rb
   - [ ] Memoize (sketches)

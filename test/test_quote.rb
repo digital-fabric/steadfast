@@ -223,21 +223,6 @@ class QuoteScenarioValidator < Minitest::Test
     Steadfast.eval_ast(ast)
   end
 
-  def capture_exception
-    yield
-    nil
-  rescue => e
-    e
-  end
-
-  def bt_entry_location(entry)
-    if (m = entry.match(/^([^\:]+)\:(\d+)/))
-      [m[1], m[2].to_i]
-    else
-      nil
-    end
-  end
-
   def test_quote_scenario_validator
     v = create_validator(String, /abc/)
     assert_kind_of Proc, v
