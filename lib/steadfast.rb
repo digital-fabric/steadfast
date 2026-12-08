@@ -22,7 +22,7 @@ require 'steadfast/visitor'
 require 'steadfast/rewriter'
 require 'steadfast/make'
 require 'steadfast/quote'
-require 'steadfast/inline'
+# require 'steadfast/inline's
 
 
 # Steadfast is a metaprogramming gem for Ruby. Steadfast provides a
