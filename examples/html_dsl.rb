@@ -12,7 +12,7 @@ end
 require 'steadfast'
 require 'erb'
 
-P = Ruby::Prism
+P = Steadfast::P
 
 def rewrite_template_ast(ast)
   html_buffer = +''
@@ -54,7 +54,9 @@ def emit_html_tag(html_buffer, statements, node, rewrite_block)
       html_buffer << ERB::Escape.html_escape(Steadfast.eval_ast(arg))
     else
       flush_html_buffer(statements, html_buffer)
-      statements << Steadfast.quote(binding) { __buffer__ << ERB::Escape.html_escape(unquote(arg)) }
+      statements << Steadfast.quote(binding) {
+        __buffer__ << ERB::Escape.html_escape(unquote(arg))
+      }
     end
   end
   html_buffer << "</#{tag}>"
@@ -63,7 +65,9 @@ end
 def flush_html_buffer(statements, html_buffer)
   return if html_buffer.empty?
 
-  statements << Steadfast.quote(binding) { __buffer__ << unquote(html_buffer) }
+  statements << Steadfast.quote(binding) {
+    __buffer__ << unquote(html_buffer)
+  }
   html_buffer.clear
 end
 

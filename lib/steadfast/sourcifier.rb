@@ -8,7 +8,7 @@ module Steadfast
   # implemented as an AST visitor that walks the AST, copying the relevant
   # strings from each node into a buffer, with the addition of whitespace,
   # commas, semicolons and newlines where applicable.
-  class Sourcifier < Ruby::Prism::BasicVisitor
+  class Sourcifier < P::BasicVisitor
     # The following visit plans are used for generating code for node types that
     # don't require special logic. For each node, a list of fields/elements to
     # emit is given. For each node, a visit_xxx_node method is generated from
@@ -155,7 +155,7 @@ module Steadfast
 
     # Converts the given AST to source code.
     #
-    # @param ast [Ruby::Prism::Node] AST
+    # @param ast [P::Node] AST
     # @return [String] source code
     def to_source(ast)
       @buffer = +''
@@ -248,14 +248,14 @@ module Steadfast
       emit_whitespace if !node.opening_loc && node.arguments
       emit_code(node.arguments)
 
-      if block.is_a?(Ruby::Prism::BlockArgumentNode)
+      if block.is_a?(P::BlockArgumentNode)
         emit_comma if node.arguments && node.arguments.arguments.size > 0
         emit_whitespace if !node.arguments
         emit_code(block)
         block = nil
       end
       emit_code(node.closing_loc)
-      emit_semicolon if !node.opening_loc && node.arguments && node.arguments.arguments.size == 1 && node.arguments.arguments[0].is_a?(Ruby::Prism::SplatNode) && !block
+      emit_semicolon if !node.opening_loc && node.arguments && node.arguments.arguments.size == 1 && node.arguments.arguments[0].is_a?(P::SplatNode) && !block
       emit_whitespace if block
       emit_code(block)
     end
@@ -535,7 +535,7 @@ module Steadfast
     def visit_range_node(node)
       emit_code(node.left)
       emit_code(node.operator_loc)
-      emit_whitespace if node.right.is_a?(Ruby::Prism::RangeNode)
+      emit_whitespace if node.right.is_a?(P::RangeNode)
       emit_code(node.right)
     end
 
@@ -581,7 +581,7 @@ module Steadfast
       emit_code(node.lparen_loc)
       emit_whitespace if !node.lparen_loc
       emit_code(node.arguments)
-      emit_block_pre_rparen = node.block.is_a?(Ruby::Prism::BlockArgumentNode)
+      emit_block_pre_rparen = node.block.is_a?(P::BlockArgumentNode)
       if emit_block_pre_rparen
         emit_comma if node.arguments
         emit_code(node.block)
@@ -671,7 +671,7 @@ module Steadfast
 
     # Visits a node with the given visit plan.
     #
-    # @param node [Ruby::Prism::Node]
+    # @param node [P::Node]
     # @param plan [Array<Symbol>, Symbol] visit plan
     # @return [void]
     def visit_node_with_plan(node, plan)
@@ -694,7 +694,7 @@ module Steadfast
     # flag determines whether to emit a comma before visiting the next node in
     # the list, and is set to true after visiting a node.
     #
-    # @param list [Array<Ruby::Prism::Node>, nil] node list or nil
+    # @param list [Array<P::Node>, nil] node list or nil
     # @param comma [bool] comma flag
     # @return [bool] comma flag
     def visit_comma_separated_nodes(list, comma = false)
@@ -710,7 +710,7 @@ module Steadfast
 
     # Visit an array of nodes separated by whitespace.
     #
-    # @param list [Array<Ruby::Prism::Node>, nil] node list or nil
+    # @param list [Array<P::Node>, nil] node list or nil
     # @return [void]
     def visit_space_separated_nodes(list)
       return if !list
@@ -725,7 +725,7 @@ module Steadfast
 
     # Appends a node's location verbatim into the source code buffer.
     #
-    # @param node [Ruby::Prism::Node]
+    # @param node [P::Node]
     # @return [void]
     def emit_verbatim(node)
       if node.child_nodes.size > 0
@@ -743,11 +743,11 @@ module Steadfast
 
     # Appends a code location (or a node) into the source code buffer.
     #
-    # @param loc [Ruby::Prism::Location, Ruby::Prism::Node, nil]
+    # @param loc [P::Location, P::Node, nil]
     # @return [void]
     def emit_code(loc, inhibit_new_line: false)
       return if !loc
-      return visit(loc) if loc.is_a?(Ruby::Prism::Node)
+      return visit(loc) if loc.is_a?(P::Node)
 
       record_loc_source_mapping(loc, inhibit_new_line:) if @sourcemap
       emit(loc.slice.chomp)
@@ -758,7 +758,7 @@ module Steadfast
     # detected, a newline is emitted in order to more accurately be able to
     # translate backtraces if needed.
     #
-    # @param loc [Ruby::Prism::Location] code location
+    # @param loc [P::Location] code location
     # @return [void]
     def record_loc_source_mapping(loc, inhibit_new_line:)
       last_loc = loc

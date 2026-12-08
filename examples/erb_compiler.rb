@@ -29,13 +29,17 @@ scanner.scan do |token|
   case token
   when '<%'
     if !emit_buffer.empty?
-      statements << Steadfast.quote { _erbout << unquote(emit_buffer) }
+      statements << Steadfast.quote {
+        _erbout << unquote(emit_buffer)
+      }
       emit_buffer.clear
     end
     state = :eval
   when '<%='
     if !emit_buffer.empty?
-      statements << Steadfast.quote { _erbout << unquote(emit_buffer) }
+      statements << Steadfast.quote {
+        _erbout << unquote(emit_buffer)
+      }
       emit_buffer.clear
     end
     state = :expr

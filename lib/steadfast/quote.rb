@@ -41,7 +41,7 @@ module Steadfast
     # binding of the outermost quote.
     #
     # @param binding [Binding, nil] binding for unquote computation
-    # @return [Ruby::Prism::Node] quoted code
+    # @return [P::Node] quoted code
     def quote(binding = nil, &block)
       raise Steadfast::Error, "No block given" if !block
 
@@ -50,7 +50,7 @@ module Steadfast
       raise Steadfast::Error, "Block can't be quoted" if !ast
 
       quoted = Steadfast.rewrite(ast) { |n|
-        next n if !(n in Ruby::Prism::CallNode(receiver: nil, name: :unquote))
+        next n if !(n in P::CallNode(receiver: nil, name: :unquote))
 
         __unquote_evaluate__(n, binding)
       }
@@ -60,7 +60,7 @@ module Steadfast
 
     # Returns the AST for the given literal value. The value should be one of
     # the builtin types: true, false, nil, String, Float, Integer, Symbol,
-    # Array, Hash, Module, Class, or Ruby::Prism::Node (an AST). If value is an
+    # Array, Hash, Module, Class, or P::Node (an AST). If value is an
     # AST, unquote will return it. All other values are converted to an AST
     # representation as literal values.
     #
@@ -72,7 +72,7 @@ module Steadfast
     # array of AST nodes, it is returned wrapped in a StatementsNode.
     #
     # @param value [expr] expression to evaluate and inject into surrounding code
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
     def unquote(value, location = nil)
       __unquote_convert_value__(value, location)
     end
@@ -83,8 +83,8 @@ module Steadfast
     # statementsNode contains a single statement, returns that statement.
     # Otherwise, returns the StatementsNode.
     #
-    # @param node [Ruby::Prism::Node]
-    # @return [Ruby::Prism::Node]
+    # @param node [P::Node]
+    # @return [P::Node]
     def __quote_normalize_return_value__(node)
       statements = __quote_select_statements_node__(node)
       return node if !statements
@@ -95,15 +95,15 @@ module Steadfast
     # Selects the outermost StatementsNode for the given AST, according to the
     # node type.
     #
-    # @param node [Ruby::Prism::Node]
-    # @return [Ruby::Prism::StatementsNode, nil]
+    # @param node [P::Node]
+    # @return [P::StatementsNode, nil]
     def __quote_select_statements_node__(node)
       case node
-      when Ruby::Prism::StatementsNode
+      when P::StatementsNode
         node
-      when Ruby::Prism::BlockNode
+      when P::BlockNode
         node.body
-      when Ruby::Prism::CallNode
+      when P::CallNode
         node.block.body
       else
         nil
@@ -114,9 +114,9 @@ module Steadfast
     # code with the given binding. The resulting value is rendered into an AST
     # and returned.
     #
-    # @param node [Ruby::Prism::Node]
+    # @param node [P::Node]
     # @param binding [Binding]
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
     def __unquote_evaluate__(node, binding)
       if node.arguments && (node.arguments.arguments.size == 1) && !node.block
         # unquote(expr)
@@ -138,12 +138,12 @@ module Steadfast
 
     # Rewrites nested calls to quote inside an unquote block or expression.
     #
-    # @param node [Ruby::Prism::Node]
+    # @param node [P::Node]
     # @param binding [Binding]
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
     def __unquote_rewrite_nested_quote__(node, binding)
       Steadfast.rewrite(node) { |n2|
-        next n2 if !(n2 in Ruby::Prism::CallNode(receiver: nil, name: :quote))
+        next n2 if !(n2 in P::CallNode(receiver: nil, name: :quote))
 
         raise ArgumentError, "Invalid arguments in call to quote" if n2.arguments
         raise ArgumentError, "Missing block in call to quote" if !n2.block
@@ -157,8 +157,8 @@ module Steadfast
     # unquote computation into an AST.
     #
     # @param value [any]
-    # @param location [Ruby::Prism::Location]
-    # @return [Ruby::Prism::Node]
+    # @param location [P::Location]
+    # @return [P::Node]
     def __unquote_convert_value__(value, location)
       case value
       when :__nop__
@@ -166,11 +166,11 @@ module Steadfast
       when Integer, Float, String, Symbol, Range, Regexp, nil, true, false, Hash, Class, Module
         Steadfast.make_literal(value, location:)
       when Array
-        if value.first.is_a?(Ruby::Prism::Node)
+        if value.first.is_a?(P::Node)
           return Steadfast.make_statements(value)
         end
         Steadfast.make_literal(value, location:)
-      when Ruby::Prism::Node
+      when P::Node
         value
       else
         raise Steadfast::Error, "Don't know how to unquote #{value.inspect}"

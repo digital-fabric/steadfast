@@ -10,7 +10,9 @@ end
 include Steadfast::Quote
 
 def make_adder(v)
-  ast = quote(binding) { ->(x) { x + unquote(v) } }
+  ast = quote(binding) {
+    ->(x) { x + unquote(v) }
+  }
   Steadfast.eval_ast(ast)
 end
 

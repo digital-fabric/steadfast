@@ -13,7 +13,7 @@ class ToAstTest < Minitest::Test
   def test_to_ast_reversibility
     l1 = ->(x, y) { x + y }
     ast1 = Steadfast.to_ast(l1)
-    assert_kind_of Ruby::Prism::LambdaNode, ast1
+    assert_kind_of Steadfast::P::LambdaNode, ast1
 
     l2 = Steadfast.eval_ast(ast1)
     assert_kind_of Proc, l2
@@ -66,13 +66,18 @@ class EvalASTTest < Minitest::Test
   end
 
   def test_eval_ast_binding
-    l = -> { x = 3; ->(y) { x + y } }.()
+    l = -> {
+      x = 3
+      ->(y) { x + y }
+    }.()
     ast = Steadfast.to_ast(l)
 
     wrapped = Steadfast.rewrite(ast) { |n|
-      next n if !(n in Ruby::Prism::CallNode)
+      next n if !(n in Steadfast::P::CallNode)
 
-      Steadfast.quote(binding) { 3 + unquote(n) }
+      Steadfast.quote(binding) {
+        3 + unquote(n)
+      }
     }
     l2 = Steadfast.eval_ast(wrapped, binding: l.binding)
     assert_equal 13, l2.(7)
@@ -214,10 +219,15 @@ class EvalASTTest < Minitest::Test
 end
 
 class WalkTest < Minitest::Test
-  P = Ruby::Prism
+  P = Steadfast::P
 
   def test_walk
-    l = -> { loop { 42; :foo } }
+    l = -> {
+      loop {
+        42
+        :foo
+      }
+    }
     ast = Steadfast.to_ast(l)
 
     buf = []
@@ -236,31 +246,42 @@ end
 
 class FindTest < Minitest::Test
   def test_find
-    l = -> { loop { 42; :foo } }
+    l = -> {
+      loop {
+        42
+        :foo
+      }
+    }
     ast = Steadfast.to_ast(l)
 
-    n = Steadfast.find(ast) { it in Ruby::Prism::StringNode }
+    n = Steadfast.find(ast) { it in Steadfast::P::StringNode }
     assert_nil n
 
-    n = Steadfast.find(ast) { it in Ruby::Prism::SymbolNode }
-    assert(n.is_a?(Ruby::Prism::SymbolNode) && n.unescaped == 'foo')
+    n = Steadfast.find(ast) { it in Steadfast::P::SymbolNode }
+    assert(n.is_a?(Steadfast::P::SymbolNode) && n.unescaped == 'foo')
   end
 end
 
 class FindAllTest < Minitest::Test
   def test_find_all
-    l = -> { loop { 42; :foo; :bar } }
+    l = -> {
+      loop {
+        42
+        :foo
+        :bar
+      }
+    }
     ast = Steadfast.to_ast(l)
 
-    nn = Steadfast.find_all(ast) { it in Ruby::Prism::StatementsNode }
+    nn = Steadfast.find_all(ast) { it in Steadfast::P::StatementsNode }
     assert_kind_of Array, nn
     assert_equal 2, nn.size
 
-    nn = Steadfast.find_all(ast) { it in Ruby::Prism::StringNode }
+    nn = Steadfast.find_all(ast) { it in Steadfast::P::StringNode }
     assert_kind_of Array, nn
     assert_equal 0, nn.size
 
-    nn = Steadfast.find_all(ast) { it in Ruby::Prism::SymbolNode }
+    nn = Steadfast.find_all(ast) { it in Steadfast::P::SymbolNode }
     assert_kind_of Array, nn
     assert_equal %w[foo bar], nn.map(&:unescaped)
   end

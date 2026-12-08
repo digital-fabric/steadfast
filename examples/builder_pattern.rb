@@ -95,13 +95,13 @@ p req
 
 def steadfast_http_request(&block)
   body = Steadfast.to_ast(block).block.body
-  commands = Steadfast.find_all(body) { it in Ruby::Prism::CallNode(receiver: nil) }
+  commands = Steadfast.find_all(body) { it in Steadfast::P::CallNode(receiver: nil) }
   kvs = commands.each_with_object({}) { |n, h|
     args = n.arguments&.arguments
     case n.name
     when :method, :path, :headers, :query
       arg = n.arguments.arguments[0]
-      arg = Steadfast.make_hash(arg) if arg.is_a?(Ruby::Prism::KeywordHashNode)
+      arg = Steadfast.make_hash(arg) if arg.is_a?(Steadfast::P::KeywordHashNode)
       h[n.name] = arg
     when :body
       h[:body] = steadfast_body_expr(n.block)
@@ -112,8 +112,8 @@ def steadfast_http_request(&block)
 end
 
 def steadfast_body_expr(block_node)
-  statements = Steadfast.find(block_node) { it in Ruby::Prism::StatementsNode }
-  field_calls = Steadfast.find_all(statements) { it in Ruby::Prism::CallNode(receiver: nil, name: :field) }
+  statements = Steadfast.find(block_node) { it in Steadfast::P::StatementsNode }
+  field_calls = Steadfast.find_all(statements) { it in Steadfast::P::CallNode(receiver: nil, name: :field) }
   kvs = field_calls.each_with_object({}) { |n, h|
     args = n.arguments.arguments
     h[args[0]] = args[1]

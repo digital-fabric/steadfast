@@ -30,11 +30,11 @@ class RewriteTest < Minitest::Test
     l1_statement = l1_ast.body.body[0]
     l2_statement = l2_ast.body.body[0]
 
-    assert_kind_of Ruby::Prism::IntegerNode, l1_statement
-    assert_kind_of Ruby::Prism::SymbolNode, l2_statement
+    assert_kind_of Steadfast::P::IntegerNode, l1_statement
+    assert_kind_of Steadfast::P::SymbolNode, l2_statement
 
     l3_ast = Steadfast.rewrite(l1_ast, l1_statement => l2_statement)
-    l3 = eval(Steadfast.to_source(l3_ast))
+    l3 = Steadfast.eval_ast(l3_ast)
     assert_source_match Steadfast.to_source(l2), Steadfast.to_source(l3)
     assert_equal :foo, l3.()
   end
@@ -80,10 +80,10 @@ class RewriteTest < Minitest::Test
     bar_call_node = Steadfast.to_ast(l_bar).body.body[0]
 
     ast = Steadfast.to_ast(l)
-    assert_kind_of Ruby::Prism::Node, ast
+    assert_kind_of Steadfast::P::Node, ast
 
     ast2 = Steadfast.rewrite(ast) { |n|
-      if (n in Ruby::Prism::CallNode(receiver: nil, name: :foo))
+      if (n in Steadfast::P::CallNode(receiver: nil, name: :foo))
         bar_call_node
       else
         n
@@ -102,7 +102,7 @@ class RewriteTest < Minitest::Test
     bar_call_node = Steadfast.to_ast(l_bar).body.body[0]
 
     ast = Steadfast.to_ast(l)
-    assert_kind_of Ruby::Prism::Node, ast
+    assert_kind_of Steadfast::P::Node, ast
     foo_call_node = ast.body.body[0]
 
     ast2 = Steadfast.rewrite(ast, foo_call_node => bar_call_node)
@@ -115,7 +115,7 @@ class RewriteInlineTest < Minitest::Test
   def make_inlined_lambda(l, inline_bodies)
     ast = Steadfast.to_ast(l)
     ast2 = Steadfast.rewrite(ast) { |n|
-      if n in Ruby::Prism::CallNode(receiver: nil, name: :foo | :bar | :baz)
+      if n in Steadfast::P::CallNode(receiver: nil, name: :foo | :bar | :baz)
         ast = Steadfast.to_ast(inline_bodies[n.name])
         next ast.body.body[0] if ast
       end
@@ -155,14 +155,14 @@ end
 
 class RewriteTailCallTest < Minitest::Test
   def make_def_node(name, params_ast)
-    l = eval("-> { def #{name}(x); 1; end }")
-    def_node = Steadfast.to_ast(l).body.body[0]
+    lambda_node = Steadfast.make_node("-> { def #{name}(x); 1; end }")
+    def_node = lambda_node.body.body[0]
     def_node.copy(parameters: params_ast)
   end
 
   def make_loop(*statements)
-    l = eval("-> { loop do; 1; end }")
-    loop_node = Steadfast.to_ast(l).body.body[0]
+    lambda_node = Steadfast.make_node("-> { loop do; 1; end }")
+    loop_node = lambda_node.body.body[0]
     loop_block_body = loop_node.block.body
     Steadfast.rewrite(loop_node, loop_block_body => { body: statements })
   end
@@ -171,8 +171,8 @@ class RewriteTailCallTest < Minitest::Test
     lvars = [*params.requireds.map(&:name), *params.optionals.map(&:name)]
     values = tail.arguments.arguments
 
-    l = eval("-> { #{lvars.join(', ')} = [nil] }")
-    multi_write_node = Steadfast.to_ast(l).body.body[0]
+    lambda_node = Steadfast.make_node("-> { #{lvars.join(', ')} = [nil] }", location: tail)
+    multi_write_node = lambda_node.body.body[0]
     Steadfast.rewrite(multi_write_node, multi_write_node.value => { elements: values })
   end
 
@@ -181,11 +181,11 @@ class RewriteTailCallTest < Minitest::Test
     params = ast.parameters
     *body, tail = ast.body.body
 
-    raise "Not a tail call method!" if !(tail.is_a?(Ruby::Prism::CallNode) && tail.name == meth.name)
+    raise "Not a tail call method!" if !(tail.is_a?(Steadfast::P::CallNode) && tail.name == meth.name)
 
     body2 = make_loop(*body, convert_tail_call(tail, params))
     ast2 = Steadfast.rewrite(ast, ast.body => { body: [body2] })
-    eval(Steadfast.to_source(ast2))
+    Steadfast.eval_ast(ast2, binding:)
   end
 
   def fact(n, acc = 1)
@@ -219,10 +219,10 @@ class RewritePipeTest < Minitest::Test
   def pow(x, y); x ** y; end
 
   def convert_pipe(n)
-    return n if !(n in Ruby::Prism::CallNode(name: :>>))
+    return n if !(n in Steadfast::P::CallNode(name: :>>))
 
     call_node = n.arguments.arguments[0]
-    return n if !n in Ruby::Prism::CallNode
+    return n if !n in Steadfast::P::CallNode
 
     arguments = [Steadfast.rewrite(n.receiver) { convert_pipe(it) }, call_node.arguments]
     Steadfast.rewrite(call_node, call_node.arguments => { arguments: })
@@ -243,10 +243,10 @@ class RewritePipeTest < Minitest::Test
     l_ast = Steadfast.to_ast(l)
 
     p_ast = Steadfast.rewrite(l_ast) { |n, &r|
-      next n if !(n in Ruby::Prism::CallNode(name: :>>))
+      next n if !(n in Steadfast::P::CallNode(name: :>>))
 
       call_node = n.arguments.arguments[0]
-      next n if !n in Ruby::Prism::CallNode
+      next n if !n in Steadfast::P::CallNode
 
       arguments = [Steadfast.rewrite(n.receiver, &r), call_node.arguments]
       Steadfast.rewrite(call_node, call_node.arguments => { arguments: })
@@ -261,7 +261,7 @@ class SyntheticASTSourceMappingTest < Minitest::Test
   def make_inlined_lambda(l, inline_bodies)
     ast = Steadfast.to_ast(l)
     ast2 = Steadfast.rewrite(ast) { |n|
-      if n in Ruby::Prism::CallNode(receiver: nil, name: :foo | :bar | :baz)
+      if n in Steadfast::P::CallNode(receiver: nil, name: :foo | :bar | :baz)
         ast = Steadfast.to_ast(inline_bodies[n.name])
         next ast.body.body[0] if ast
       end
@@ -285,10 +285,10 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     end
 
     lines = { foo: __LINE__ + 2, bar: __LINE__ + 3, baz: __LINE__ + 4 }
-    inline_bodies = {
-      foo: -> { raise 'foo' },
-      bar: -> { raise 'bar' },
-      baz: -> { raise 'baz' }
+    inline_bodies = { 
+      foo: -> { raise 'foo' },  
+      bar: -> { raise 'bar' },  
+      baz: -> { raise 'baz' } 
     }
     l2 = make_inlined_lambda(l, inline_bodies)
     assert_kind_of Proc, l2
@@ -319,11 +319,11 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     [(node.send(:source).__filename__ || raise('No filename set')), node.location.start_line]
   end
 
-  # @param body_node [Ruby::Prism::Node]
-  # @param statements [Array<Ruby::Prism::Node>]
+  # @param body_node [Steadfast::P::Node]
+  # @param statements [Array<Steadfast::P::Node>]
   def make_loop(body_node, statements)
     loc = source_location(body_node)
-    loop_node = Ruby::Prism.parse('loop do; 1; end', filepath: loc[0], line: loc[1]).value.statements.body[0]
+    loop_node = Steadfast::P.parse('loop do; 1; end', filepath: loc[0], line: loc[1]).value.statements.body[0]
     loop_node.send(:source).__filename__ = loc[0]
 
     loop_block_body = loop_node.block.body

@@ -2,7 +2,7 @@
 
 require_relative './helper'
 
-P = Ruby::Prism
+P = Steadfast::P
 
 class Matcher
   def self.pattern(&block)

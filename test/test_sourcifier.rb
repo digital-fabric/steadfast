@@ -13,7 +13,7 @@ class SourcifierTest < Minitest::Test
     define_method(:"test_sourcifier_#{name}") {
       proc = eval(src, binding, fn)
       node = Steadfast.to_ast(proc)
-      assert_kind_of Ruby::Prism::Node, node
+      assert_kind_of Steadfast::P::Node, node
 
       p node if DEBUG
       code = Steadfast.to_source(node)
@@ -33,7 +33,7 @@ class SourcifierPrismTest < Minitest::Test
     define_method(:"test_sourcifier_prism_#{name}") {
       proc = eval(src, binding, fn)
       node = Steadfast.to_ast(proc)
-      assert_kind_of Ruby::Prism::Node, node
+      assert_kind_of Steadfast::P::Node, node
 
       p node if ENV['DEBUG'] == '1'
       code = Steadfast.to_source(node)
@@ -58,10 +58,10 @@ class SourcifierSourceMapTest < Minitest::Test
 
       replacements = {}
       n.deconstruct_keys(nil).each do |k, v|
-        if v.is_a?(Ruby::Prism::Node)
+        if v.is_a?(Steadfast::P::Node)
           res = visit(v)
           replacements[k] = res if (res != v)
-        elsif v.is_a?(Array) && v[0].is_a?(Ruby::Prism::Node)
+        elsif v.is_a?(Array) && v[0].is_a?(Steadfast::P::Node)
           v2 = v.map { visit(it) }
           replacements[k] = v2 if v2 != v
         end
@@ -113,9 +113,9 @@ class SourcifierSourceMapTest < Minitest::Test
     ast1 = Steadfast.to_ast(l)
     ast2 = rewrite(ast1) do |n|
       case n
-      in Ruby::Prism::CallNode(receiver: nil, name: :foo)
+      in Steadfast::P::CallNode(receiver: nil, name: :foo)
         Steadfast.to_ast(L2).body.body[0]
-      in Ruby::Prism::CallNode(receiver: nil, name: :bar)
+      in Steadfast::P::CallNode(receiver: nil, name: :bar)
         Steadfast.to_ast(L3).body.body[0]
       else
         n
@@ -193,10 +193,10 @@ class SourcifierSourceMapTest < Minitest::Test
     ast1 = Steadfast.to_ast(l)
     ast2 = rewrite(ast1) do |n|
       case n
-      in Ruby::Prism::CallNode(receiver: nil, name: :foo)
-        L5.syntax_tree.body.body[0]
-      in Ruby::Prism::CallNode(receiver: nil, name: :bar)
-        L6.syntax_tree.body.body[0]
+      in Steadfast::P::CallNode(receiver: nil, name: :foo)
+        Steadfast.to_ast(L5).body.body[0]
+      in Steadfast::P::CallNode(receiver: nil, name: :bar)
+        Steadfast.to_ast(L6).body.body[0]
       else
         n
       end
@@ -228,14 +228,14 @@ class SourcifierSourceMapTest < Minitest::Test
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
-    assert_equal E1_LINE + 1, line
+    assert_equal E5_LINE, line
 
     e = catch_error { l.(3) }
     assert_kind_of E3, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
-    assert_equal E1_LINE + 3, line
+    assert_equal E6_LINE, line
   end
 end
 

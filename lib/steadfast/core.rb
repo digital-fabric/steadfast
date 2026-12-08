@@ -4,17 +4,17 @@ module Steadfast
   module Core
     # Returns an AST for the given object.
     #
-    # @param obj [Proc, Method, UnboundedMethod, Ruby::Prism::Node]
-    # @return [Ruby::Prism::Node]
+    # @param obj [Proc, Method, UnboundedMethod, P::Node]
+    # @return [P::Node]
     def to_ast(obj)
       case obj
       when Proc, Method, UnboundMethod
-        ast = obj.syntax_tree
+        ast = syntax_tree(obj)
         raise Steadfast::Error, "AST not found for given object" if !ast
 
         set_source_filename(ast, obj)
         ast
-      when Ruby::Prism::Node
+      when P::Node
         obj
       else
         raise ArgumentError, "Invalid object type"
@@ -23,7 +23,7 @@ module Steadfast
 
     # Returns the source code to the given object by sourcifying its AST.
     #
-    # @param obj [Proc, Method, UnboundedMethod, Ruby::Prism::Node]
+    # @param obj [Proc, Method, UnboundedMethod, P::Node]
     # @return [String]
     def to_source(obj, **opts)
       ast = to_ast(obj)
@@ -33,9 +33,9 @@ module Steadfast
     # Rewrites the given AST using the given hash of node replacements or a
     # rewrite block. Returns either the original AST, or a copy with changes.
     #
-    # @param ast [Ruby::Prism::Node]
+    # @param ast [P::Node]
     # @param replacements [Hash]
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
     def rewrite(ast, **replacements, &block)
       Rewriter.rewrite(ast, **replacements, &block)
     end
@@ -46,18 +46,23 @@ module Steadfast
     # given binding: is used for a normal eval. If no binding is given, no
     # binding is passed to eval.
     #
-    # @param ast [Ruby::Prism::Node]
+    # @param ast [P::Node]
+    # @param source_location [Symbol, Array]
     # @param receiver: [any, nil] instance_eval receiver
     # @param class: [Class, nil] class_eval receiver
     # @param binding: [Binding, nil] binding
     # @param translate_backtrace [true, false] auto translate exception backtraces
     # @return [any]
     def eval_ast(ast, source_location: nil, **opts)
-      raise ArgumentError, "Not an AST" if !ast.is_a?(Ruby::Prism::Node)
+      raise ArgumentError, "Not an AST" if !ast.is_a?(P::Node)
 
       source_location = compute_eval_source_location(source_location)
       ast = eval_ast_translate_backtrace(ast) if opts[:translate_backtrace]
       src = to_source(ast, source_location:, sourcemap: true, frozen_string_literal: true)
+      if source_location[0] =~ /^\(steadfast-/
+        save_source(source_location[0], src)
+      end
+
       if (receiver = opts[:receiver])
         receiver.instance_eval(src, *source_location)
       elsif (receiver = opts[:class])
@@ -69,7 +74,7 @@ module Steadfast
 
     # Visits the given AST, passing each node in the AST to the given block.
     #
-    # @param ast [Ruby::Prism::Node]
+    # @param ast [P::Node]
     # @return [void]
     def walk(ast, &)
       ast.accept(Visitor.new(&))
@@ -79,8 +84,8 @@ module Steadfast
     # Visits the given AST, passing each node in the AST to the given block.
     # Returns the first node for which the block returns true.
     #
-    # @param ast [Ruby::Prism::Node]
-    # @return [Ruby::Prism::Node, nil]
+    # @param ast [P::Node]
+    # @return [P::Node, nil]
     def find(ast, &block)
       ast.accept(Visitor.new { return it if block.(it) })
       nil
@@ -89,8 +94,8 @@ module Steadfast
     # Visits the given AST, passing each node in the AST to the given block.
     # Returns all nodes for which the block returns true.
     #
-    # @param ast [Ruby::Prism::Node]
-    # @return [Array<Ruby::Prism::Node>]
+    # @param ast [P::Node]
+    # @return [Array<P::Node>]
     def find_all(ast, &block)
       nodes = []
       ast.accept(Visitor.new { nodes << it if block.(it) })
@@ -102,7 +107,7 @@ module Steadfast
     # Sets the source filename for the given ast to the source location of the
     # given proc or method.
     #
-    # @param ast [Ruby::Prism::Node]
+    # @param ast [P::Node]
     # @param obj [Proc, Method]
     # @return [void]
     def set_source_filename(ast, obj)
@@ -144,12 +149,12 @@ module Steadfast
     # the exception backtrace. All method and lambda definitions will be
     # rewritten to include backtrace translation, as well as the top-level node.
     #
-    # @param ast [Ruby::Prism::Node]
-    # @return [Ruby::Prism::Node]
+    # @param ast [P::Node]
+    # @return [P::Node]
     def eval_ast_translate_backtrace(ast)
       ast = Steadfast.rewrite(ast) do |n|
         case n
-        when Ruby::Prism::DefNode, Ruby::Prism::LambdaNode
+        when P::DefNode, P::LambdaNode
           Steadfast.rewrite(n, n.body => eval_ast_wrapper_ast(n.body))
         else
           n
@@ -157,7 +162,7 @@ module Steadfast
       end
 
       case ast
-      when Ruby::Prism::DefNode, Ruby::Prism::LambdaNode
+      when P::DefNode, P::LambdaNode
         ast
       else
         eval_ast_wrapper_ast(ast)
@@ -169,8 +174,8 @@ module Steadfast
     # If the given node is anything other than a StatementsNode, it is wrapped
     # in a StatementsNode.
     #
-    # @param node [Ruby::Prism::Node]
-    # @return [Ruby::Prism::Node]
+    # @param node [P::Node]
+    # @return [P::Node]
     def eval_ast_wrapper_ast(node)
       Steadfast.quote(binding) {
         begin
@@ -188,36 +193,45 @@ module Steadfast
       "(steadfast-#{@last_filename_id.to_s(16)})"
     end
 
+    def syntax_tree(obj)
+      if obj.respond_to?(:syntax_tree)
+        ast = obj.syntax_tree
+        return ast if ast
+      end
+      raise Steadfast::Error, "AST not available" if obj.source_location.nil?
+        
+      case obj
+      when Proc
+        proc_ast(obj)
+      when Method, UnboundMethod
+        method_ast(obj)
+      end
+    end
+
     # Finds the AST for the given proc. This method is currently not in use, but
     # we may eventually use this code in order to provide backward compatibility
     # for Ruby < 4.1.
     #
     # @param proc [Proc]
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
     def proc_ast(proc)
       fn, lineno = proc.source_location
-      pr = Prism.parse(get_source(fn), filepath: fn)
+      pr = P.parse(get_source(fn), filepath: fn)
       program = pr.value
 
-      Finder.find(program, proc) do
-        on(:lambda) do |node|
-          found!(node) if node.location.start_line == lineno
-          super(node)
+      
+      Steadfast.find(program) { |n|
+        case n
+        when P::LambdaNode, P::BlockNode
+          n.location.start_line == lineno
+        when P::CallNode
+          n.block && n.block.location.start_line == lineno
+        else
+          false
         end
-        on(:block) do |node|
-          found!(node) if node.location.start_line == lineno
-          super(node)
-        end
-        on(:call) do |node|
-          case node.name
-          when :proc, :lambda
-            found!(node) if node.block && node.block.location.start_line == lineno
-          end
-          super(node)
-        end
-      end
+      } || (raise Steadfast::Error, "Not found")
     rescue Errno::ENOENT
-      raise Sirop::Error, "Could not get source for proc"
+      raise Steadfast::Error, "Could not get source for proc"
     end
 
     # Finds the AST for the given method. This method is currently not in use,
@@ -225,18 +239,21 @@ module Steadfast
     # compatibility for Ruby < 4.1.
     #
     # @param method [Method, UnboundMethod]
-    # @return [Ruby::Prism::Node]
+    # @return [P::Node]
+
     def method_ast(method)
       fn, lineno = method.source_location
-      pr = Prism.parse(get_source(fn), filepath: fn)
+      pr = P.parse(get_source(fn), filepath: fn)
       program = pr.value
 
-      Finder.find(program, method) do
-        on(:def) do |node|
-          found!(node) if node.name == method.name && node.location.start_line == lineno
-          super(node)
+      Steadfast.find(program) { |n|
+        case n
+        when P::DefNode
+          n.name == method.name && n.location.start_line == lineno
+        else
+          false
         end
-      end
+      } || (raise Steadfast::Error, "Not found")
     end
 
     # Returns the content of the given filename. Returns the IRB line buffer if
@@ -246,8 +263,13 @@ module Steadfast
     # @return [String] source code
     def get_source(fn)
       return get_irb_source if fn == '(irb)'
+      return @sources[fn] if fn =~ /^\(steadfast-/ && @sources
 
       IO.read(fn)
+    end
+
+    def save_source(fn, src)
+      (@sources ||= {})[fn] = src
     end
 
     # Returns the IRB line buffer (the source code for the current IRB session.)
@@ -258,6 +280,10 @@ module Steadfast
       io = IRB.CurrentContext.io
       last_line = io.instance_variable_get(:@line_no)
       (1..last_line).map { io.line(it) }.join
+    end
+
+    def clear
+      @sources&.clear
     end
   end
 end

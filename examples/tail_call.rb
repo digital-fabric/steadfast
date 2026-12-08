@@ -33,7 +33,7 @@ def rewrite_with_tail_call(meth)
   params = ast.parameters
   *body, tail = ast.body.body
 
-  raise "Not a tail call method!" if !(tail.is_a?(Ruby::Prism::CallNode) && tail.name == meth.name)
+  raise "Not a tail call method!" if !(tail.is_a?(Steadfast::P::CallNode) && tail.name == meth.name)
 
   body2 = make_loop(*body, convert_tail_call(tail, params))
   ast2 = Steadfast.rewrite(ast, ast.body => { body: [body2] })

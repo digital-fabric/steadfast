@@ -47,6 +47,10 @@ module Steadfast
 
         (loc =~ /^\(steadfast-[0-9a-f]+\)\:\d+$/) ? find_sourcemap_entry(loc) : loc
       end
+
+      def clear
+        @map&.clear
+      end
     end
   end
 end

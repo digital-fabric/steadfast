@@ -22,15 +22,15 @@ module Steadfast
 
     # Visits the given node, and subsequently its subnodes, invoking the block.
     #
-    # @param n [Ruby::Prism::Node]
+    # @param n [P::Node]
     # @return [void]
     def visit(n)
       @block.(n, &@block)
 
       n.deconstruct_keys(nil).each do |k, v|
-        if v.is_a?(Ruby::Prism::Node)
+        if v.is_a?(P::Node)
           visit(v)
-        elsif v in [Ruby::Prism::Node, *]
+        elsif v in [P::Node, *]
           v.each { visit(it) }
         end
       end

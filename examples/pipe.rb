@@ -21,10 +21,10 @@ end
 
 def convert_pipe_expression(ast)
   Steadfast.rewrite(ast) { |n, &b|
-    next n if !(n in Ruby::Prism::CallNode(name: :>>))
+    next n if !(n in Steadfast::P::CallNode(name: :>>))
 
     call_node = n.arguments.arguments[0]
-    next n if !n in Ruby::Prism::CallNode
+    next n if !n in Steadfast::P::CallNode
 
     arguments = [Steadfast.rewrite(n.receiver, &b), call_node.arguments]
     Steadfast.rewrite(call_node, call_node.arguments => { arguments: })
@@ -35,7 +35,7 @@ end
 def rewrite_pipe(meth)
   ast = Steadfast.to_ast(meth)
   ast2 = Steadfast.rewrite(ast) { |n|
-    next n if !(n in Ruby::Prism::CallNode(receiver: nil, name: :pipe))
+    next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :pipe))
 
     converted = convert_pipe_expression(n)
     converted.block.body

@@ -15,6 +15,11 @@ module Kernel
 end
 
 class Minitest::Test
+  def setup
+    Steadfast.send(:clear)
+    Steadfast::SourceMapping.send(:clear)
+  end
+  
   def capture_exception
     yield
     nil
