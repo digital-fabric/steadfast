@@ -1,3 +1,13 @@
+# 0.8.0 2026-12-08
+
+- Add support for Ruby 4.0
+- More examples
+- Accept nodes in `Steadfast.make_array`, `Steadfast.make_hash`
+- Improve sourcifying of lambdas
+- Rename `Steadfast::AST` to `Steadfast::Core`
+- Allow calling `Steadfast.quote` with zero arity
+- Add `Steadfast.make_parens`
+
 # 0.7.0 2026-11-28
 
 - Add support for automatic backtrace translation in `eval_ast`
