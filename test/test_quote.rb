@@ -406,7 +406,9 @@ class QuoteScenarioTestDSLTest < Minitest::Test
     puts
     pp ast2
     puts
-    ast2 = ast2.block.body if ast2.is_a?(Steadfast::P::CallNode)
+    ast2 = Steadfast.find(ast2) { it in Steadfast::P::StatementsNode }
+    # ast2 = ast2.body if ast2.is_a?(Steadfast::P::BlockNode)
+    # ast2 = ast2.block.body if ast2.is_a?(Steadfast::P::CallNode)
 
     Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
   end
