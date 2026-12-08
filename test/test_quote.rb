@@ -402,7 +402,7 @@ class QuoteScenarioTestDSLTest < Minitest::Test
       }
     }
     puts '*' * 40
-    puts format_src(Steadfast.to_source(ast2))
+    puts Steadfast.to_source(ast2)
     puts
     pp ast2
     puts
