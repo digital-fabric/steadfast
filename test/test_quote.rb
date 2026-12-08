@@ -348,7 +348,7 @@ class QuoteScenarioMemoize < Minitest::Test
     @buf << :foo
     42
   end
-  
+
   def test_quote_scenario_memoize
     @buf = []
     assert_equal 42, foo
@@ -401,18 +401,11 @@ class QuoteScenarioTestDSLTest < Minitest::Test
         end
       }
     }
-    puts '*' * 40
-    puts Steadfast.to_source(ast2)
-    puts
-    pp ast2
-    puts
     ast2 = Steadfast.find(ast2) { it in Steadfast::P::StatementsNode }
-    # ast2 = ast2.body if ast2.is_a?(Steadfast::P::BlockNode)
-    # ast2 = ast2.block.body if ast2.is_a?(Steadfast::P::CallNode)
 
     Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
   end
-  
+
   def test_quote_scenario_test_dsl
     t = -> {
       my_test {
@@ -429,5 +422,5 @@ class QuoteScenarioTestDSLTest < Minitest::Test
 end
 
 class QuoteScenarioBuilderPatternTest < Minitest::Test
-  
+
 end

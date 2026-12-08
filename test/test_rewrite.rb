@@ -285,10 +285,10 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     end
 
     lines = { foo: __LINE__ + 2, bar: __LINE__ + 3, baz: __LINE__ + 4 }
-    inline_bodies = { 
-      foo: -> { raise 'foo' },  
-      bar: -> { raise 'bar' },  
-      baz: -> { raise 'baz' } 
+    inline_bodies = {
+      foo: -> { raise 'foo' },
+      bar: -> { raise 'bar' },
+      baz: -> { raise 'baz' }
     }
     l2 = make_inlined_lambda(l, inline_bodies)
     assert_kind_of Proc, l2

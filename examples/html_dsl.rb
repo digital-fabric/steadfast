@@ -39,7 +39,7 @@ def rewrite_template_statements(html_buffer, node, rewrite_block, outer_body:)
   }
   flush_html_buffer(statements, html_buffer)
   statements << Steadfast.quote { __buffer__ } if outer_body
-  
+
   Steadfast.make_statements(statements)
 end
 

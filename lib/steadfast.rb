@@ -2,7 +2,7 @@
 
 module Steadfast
   PRE_RUBY_4_1 = RUBY_VERSION !~ /^4\.1\./
-  
+
   if PRE_RUBY_4_1
     require 'prism'
     P = Prism
@@ -28,7 +28,7 @@ require 'steadfast/quote'
 # Steadfast is a metaprogramming gem for Ruby. Steadfast provides a
 # general-purpose mecehanism for generating and rewriting Ruby code at runtime.
 module Steadfast
-  
+
   # Extensions to P::Source
   module PrismSourceExtensions
     # The __filename__ attribute lets us track the source location for a given

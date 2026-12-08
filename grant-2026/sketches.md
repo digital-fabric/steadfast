@@ -2932,9 +2932,9 @@ def inline_args_map(call_node, target, lvar_prefix)
   args = call_node.arguments.arguments.dup
 
   params.requireds.each { |a|
-    
+
   }
-  
+
   params.requireds.each { add_arg.(map[:pargs], it) }
   params.optionals.each { add_arg.(map[:pargs], it) }
   params.rest && add_arg.(map[:pargs], params.rest)
@@ -3152,7 +3152,7 @@ def make_routing_level_select_expr(segment_index, entry)
     if entry[:wildcard]
       Steadfast.quote(binding) {
         rest = segments.size > unquote(segment_index + 1) ?
-          segments[unquote(segment_index)..-1].join('/') : nil  
+          segments[unquote(segment_index)..-1].join('/') : nil
         params[:__rel_path__] = rest
         @dynamic_map[unquote(entry[:url])]
       }
@@ -3224,7 +3224,7 @@ def rewrite_template_statements(html_buffer, node, flush_at_end:)
     end
   }
   flush_html_buffer(statements, html_buffer) if flush_at_end
-  
+
   Steadfast.make_statements(statements)
 end
 
@@ -3276,12 +3276,12 @@ def partial_eval(ast)
     case node
     when P::CallNode
       return node if !static_call_node?(node)
-        
+
       value = Steadfast.eval_ast(node)
       Steadfast.make_literal(value)
     when P::IfNode
       return node if !(static_node?(node.predicate))
-      
+
       value = Steadfast.eval_ast(node.predicate)
       if !!value
         Steadfast.rewrite(node.statements, &b)

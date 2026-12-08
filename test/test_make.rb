@@ -291,7 +291,7 @@ class MakeLiteralTest < Minitest::Test
     assert_kind_of Steadfast::P::HashNode, n
     assert_equal({ foo: 42, bar: "43" }, Steadfast.eval_ast(n))
   end
-  
+
   def test_make_literal_class_module
     n = make_literal(String)
     assert_kind_of Steadfast::P::ConstantReadNode, n

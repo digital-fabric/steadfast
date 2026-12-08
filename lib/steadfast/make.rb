@@ -129,7 +129,7 @@ module Steadfast
         Steadfast.rewrite(n.body, n.body => { body: statements })
       else
         raise ArgumentError, "Invalid statements"
-      end      
+      end
     end
 
     # Makes a ParensNode Containing the given statements. The statements can be
@@ -153,7 +153,7 @@ module Steadfast
         Steadfast.rewrite(n, n.body => { body: statements })
       else
         raise ArgumentError, "Invalid statements"
-      end      
+      end
     end
 
     # Makes a constant node.

@@ -50,6 +50,6 @@ scanner.scan do |token|
     when nil
       emit_buffer << token
     when :eval
-      
+
   end
-end 
+end

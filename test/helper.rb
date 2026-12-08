@@ -19,7 +19,7 @@ class Minitest::Test
     Steadfast.send(:clear)
     Steadfast::SourceMapping.send(:clear)
   end
-  
+
   def capture_exception
     yield
     nil

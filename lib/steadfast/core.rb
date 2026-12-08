@@ -199,7 +199,7 @@ module Steadfast
         return ast if ast
       end
       raise Steadfast::Error, "AST not available" if obj.source_location.nil?
-        
+
       case obj
       when Proc
         proc_ast(obj)
@@ -219,7 +219,7 @@ module Steadfast
       pr = P.parse(get_source(fn), filepath: fn)
       program = pr.value
 
-      
+
       Steadfast.find(program) { |n|
         case n
         when P::LambdaNode, P::BlockNode
