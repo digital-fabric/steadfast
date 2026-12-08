@@ -45,6 +45,6 @@ module Steadfast
     include Steadfast::Core
     include Steadfast::Make
     include Steadfast::Quote
-    include Steadfast::Inline
+    # include Steadfast::Inline
   end
 end
