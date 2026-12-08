@@ -248,13 +248,28 @@ class SourcifierSourceMapTest < Minitest::Test
 end
 
 class SourcifierPrePostExecutionNodeTest < Minitest::Test
-  def test_pre_execution_node
+  def test_sourcifier_with_pre_execution_node
     n = Steadfast.make_node("BEGIN {\nfoo\n}")
     assert_equal "BEGIN {\nfoo\n}", Steadfast.to_source(n)
   end
 
-  def test_post_execution_node
+  def test_sourcifier_with_post_execution_node
     n = Steadfast.make_node("END {\nfoo\n}")
     assert_equal "END {\nfoo\n}", Steadfast.to_source(n)
+  end
+end
+
+class SourcifierDerivedASTTest < Minitest::Test
+  def test_sourcifier_with_lambda_synthesized_params
+    l1 = -> { 42 }
+    l2 = ->(x) { }
+
+    ast1 = Steadfast.to_ast(l1)
+    ast2 = Steadfast.to_ast(l2)
+    ast3 = ast1.copy(parameters: ast2.parameters)
+
+    assert_source_match "->(x) { 42 }", Steadfast.to_source(ast3)
+    l3 = Steadfast.eval_ast(ast3)
+    assert_equal 42, l3.(1)
   end
 end

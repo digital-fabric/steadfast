@@ -90,7 +90,6 @@ module Steadfast
       it_local_variable_read:         :emit_verbatim,
       keyword_rest_parameter:         [:operator_loc, :name_loc],
       keyword_parameter:              :emit_verbatim,
-      lambda:                         [:operator_loc, :parameters, :whitespace, :opening_loc, :newline, :body, :newline, :closing_loc],
       local_variable_and_write:       [:name_loc, :operator_loc, :value],
       local_variable_operator_write:  [:name_loc, :binary_operator_loc, :value],
       local_variable_or_write:        [:name_loc, :operator_loc, :value],
@@ -220,7 +219,7 @@ module Steadfast
     end
 
     def visit_block_parameters_node(node)
-      emit_code(node.opening_loc)
+      emit_code(node.opening_loc, inhibit_new_line: true)
       emit_code(node.parameters)
       emit_semicolon if node.locals && node.locals.size > 0
       visit_comma_separated_nodes(node.locals)
@@ -467,6 +466,17 @@ module Steadfast
 
     def visit_keyword_hash_node(node)
       visit_comma_separated_nodes(node.elements)
+    end
+
+    def visit_lambda_node(node)
+      emit_code(node.operator_loc)
+      emit_code(node.parameters, inhibit_new_line: true)
+      emit_whitespace
+      emit_code(node.opening_loc, inhibit_new_line: true)
+      emit_newline
+      emit_code(node.body)
+      emit_newline
+      emit_code(node.closing_loc)
     end
 
     def visit_multi_target_node(node)
