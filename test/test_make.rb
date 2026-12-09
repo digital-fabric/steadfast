@@ -292,14 +292,17 @@ class MakeLiteralTest < Minitest::Test
     assert_equal({ foo: 42, bar: "43" }, Steadfast.eval_ast(n))
   end
 
+  module Foo
+  end
+
   def test_make_literal_class_module
     n = make_literal(String)
     assert_kind_of Steadfast::P::ConstantReadNode, n
     assert_equal String, Steadfast.eval_ast(n)
 
-    n = make_literal(Ruby)
-    assert_kind_of Steadfast::P::ConstantReadNode, n
-    assert_equal Ruby, Steadfast.eval_ast(n)
+    n = make_literal(Foo)
+    assert_kind_of Steadfast::P::ConstantPathNode, n
+    assert_equal Foo, Steadfast.eval_ast(n)
 
     n = make_literal(Steadfast::Make)
     assert_kind_of Steadfast::P::ConstantPathNode, n

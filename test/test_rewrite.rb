@@ -375,8 +375,11 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     assert_equal 'foo', e.message
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     assert_equal [__FILE__, lines[:foo]], bt_entry_location(bt[0])
-    assert_equal [__FILE__, l_body_line], bt_entry_location(bt[1])
-    assert_equal [__FILE__, l_body_line], bt_entry_location(bt[2])
-    assert_equal [__FILE__, __LINE__ - 7], bt_entry_location(bt[3])
+
+    if !Steadfast::PRE_RUBY_4_1
+      assert_equal [__FILE__, l_body_line], bt_entry_location(bt[1])
+      assert_equal [__FILE__, l_body_line], bt_entry_location(bt[2])
+      assert_equal [__FILE__, __LINE__ - 7], bt_entry_location(bt[3])
+    end
   end
 end
