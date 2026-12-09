@@ -235,12 +235,24 @@ I've also published a blog post describing the work done.
 - [v] In eval_ast, add translate_backtrace option for wrapping the code in
       rescue block with automatic backtrace translation
 - [v] Change eval_ast to accept kwargs for options:
-  - receiver: receiver object
-  - class: for doing class_eval
-  - binding: binding
-  - source_location:
-  - translate_backtrace:
+  - [v] receiver: receiver object
+  - [v] class: for doing class_eval
+  - [v] binding: binding
+  - [v] source_location:
+  - [v] translate_backtrace:
 - [v] Refactor core methods under `module Steadfast::AST`
 
-# 2026-11-29
+# 2026-12-09
 
+- [v] Rename `Steadfast::AST` to `Steadfast::Core`
+- [v] Add `Steadfast.make_parens`
+- [v] Allow calling quote without a binding
+- [v] Improve sourcifying of LambdaNode
+- [v] Accept nodes in `Steadfast.make_array`, `Steadfast.make_hash`
+- [v] Add support for Ruby 4.0
+
+## Next on the plate
+
+- [ ] Add missing documentation
+- [ ] Finish work on inlining
+- [ ] 

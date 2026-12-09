@@ -7,11 +7,10 @@ module Steadfast
     require 'prism'
     P = Prism
   else
-    p Object.const_defined?(:Prism)
     # Tell Ruby to keep script lines in memory, so calling Proc#syntax_tree or
     # Method#syntax_tree will work.
     RubyVM.keep_script_lines
-    P = Object.const_defined?(:Prism) ? Prism : Ruby::Prism
+    P = Ruby::Prism
   end
 end
 
