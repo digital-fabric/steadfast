@@ -216,6 +216,25 @@ class EvalASTTest < Minitest::Test
     assert_kind_of MyError, e
     assert_match /^#{__FILE__}:#{line}/, e.backtrace[0]
   end
+
+  def test_eval_ast_translate_backtrace_bad_arity
+    line = __LINE__ + 2
+    ast = Steadfast.quote(binding) {
+      ->(x) { x ** 2 }
+    }
+    l = Steadfast.eval_ast(ast, binding:, translate_backtrace: true)
+    
+    e = capture_exception { l.() }
+    assert_kind_of ArgumentError, e
+    bt = e.backtrace
+    loc = bt_entry_location(bt[0])
+    assert_match /^\(steadfast-/, loc[0]
+
+    bt = Steadfast::SourceMapping.translate_backtrace(bt)
+    loc = bt_entry_location(bt[0])
+    assert_equal __FILE__, loc[0]
+    assert_equal line, loc[1]
+  end
 end
 
 class WalkTest < Minitest::Test
