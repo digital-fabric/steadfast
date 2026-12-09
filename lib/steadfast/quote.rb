@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 module Steadfast
+
   # Quote implements the quote / unquote code quoting tools. The quote/unquote
   # pair of coding tools permits creation of code templates.
   module Quote
@@ -41,7 +42,7 @@ module Steadfast
     # binding of the outermost quote.
     #
     # @param binding [Binding, nil] binding for unquote computation
-    # @return [P::Node] quoted code
+    # @return [Steadfast::P::Node] quoted code
     def quote(binding = nil, &block)
       raise Steadfast::Error, "No block given" if !block
 
@@ -72,7 +73,7 @@ module Steadfast
     # array of AST nodes, it is returned wrapped in a StatementsNode.
     #
     # @param value [expr] expression to evaluate and inject into surrounding code
-    # @return [P::Node]
+    # @return [Steadfast::P::Node]
     def unquote(value, location = nil)
       __unquote_convert_value__(value, location)
     end
@@ -83,8 +84,8 @@ module Steadfast
     # statementsNode contains a single statement, returns that statement.
     # Otherwise, returns the StatementsNode.
     #
-    # @param node [P::Node]
-    # @return [P::Node]
+    # @param node [Steadfast::P::Node]
+    # @return [Steadfast::P::Node]
     def __quote_normalize_return_value__(node)
       statements = __quote_select_statements_node__(node)
       return node if !statements
@@ -95,8 +96,8 @@ module Steadfast
     # Selects the outermost StatementsNode for the given AST, according to the
     # node type.
     #
-    # @param node [P::Node]
-    # @return [P::StatementsNode, nil]
+    # @param node [Steadfast::P::Node]
+    # @return [Steadfast::P::StatementsNode, nil]
     def __quote_select_statements_node__(node)
       case node
       when P::StatementsNode
@@ -114,9 +115,9 @@ module Steadfast
     # code with the given binding. The resulting value is rendered into an AST
     # and returned.
     #
-    # @param node [P::Node]
+    # @param node [Steadfast::P::Node]
     # @param binding [Binding]
-    # @return [P::Node]
+    # @return [Steadfast::P::Node]
     def __unquote_evaluate__(node, binding)
       if node.arguments && (node.arguments.arguments.size == 1) && !node.block
         # unquote(expr)
@@ -130,6 +131,12 @@ module Steadfast
       end
     end
 
+    # Evaluates the expression/block given to unquote and returns the result.
+    #
+    # @param node [Steadfast::P::Node]
+    # @param binding [Binding]
+    # @location [Steadfast::P::Node]
+    # @return [any]
     def __unquote_evaluate_target_node__(node, binding, location)
       node2 = __unquote_rewrite_nested_quote__(node, binding)
       v = Steadfast.eval_ast(node2, binding:)
@@ -138,9 +145,9 @@ module Steadfast
 
     # Rewrites nested calls to quote inside an unquote block or expression.
     #
-    # @param node [P::Node]
+    # @param node [Steadfast::P::Node]
     # @param binding [Binding]
-    # @return [P::Node]
+    # @return [Steadfast::P::Node]
     def __unquote_rewrite_nested_quote__(node, binding)
       Steadfast.rewrite(node) { |n2|
         next n2 if !(n2 in P::CallNode(receiver: nil, name: :quote))
@@ -157,8 +164,8 @@ module Steadfast
     # unquote computation into an AST.
     #
     # @param value [any]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def __unquote_convert_value__(value, location)
       case value
       when :__nop__

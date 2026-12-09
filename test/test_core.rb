@@ -223,7 +223,7 @@ class EvalASTTest < Minitest::Test
       ->(x) { x ** 2 }
     }
     l = Steadfast.eval_ast(ast, binding:, translate_backtrace: true)
-    
+
     e = capture_exception { l.() }
     assert_kind_of ArgumentError, e
     bt = e.backtrace

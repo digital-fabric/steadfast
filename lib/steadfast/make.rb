@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 module Steadfast
+
+  # The Make module includes methods for synthesizing AST nodes.
   module Make
     # @param src [String]
-    # @param location [P::Node, P::Location]
+    # @param location [Steadfast::P::Node, Steadfast::P::Location]
     # @param lvars [Array<Symbol>] optional local var list
     # @param binding [Binding] optional binding
-    # @return [P::Node]
+    # @return [Steadfast::P::Node]
     def make_node(src, location: nil, lvars: nil, binding: nil)
       loc = location && __make_get_source_location__(location)
       scopes = [(binding&.local_variables || []), lvars].compact
@@ -27,10 +29,10 @@ module Steadfast
     # Makes a def node.
     #
     # @param name [String, Symbol]
-    # @param params [P::Node, nil]
-    # @param body [P::StatementsNode]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param params [Steadfast::P::Node, nil]
+    # @param body [Steadfast::P::StatementsNode]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_def(name, params: nil, body:, location: nil)
       raise SyntaxError, 'Invalid method name' if !(IDENTIFIER_RE === name)
 
@@ -41,8 +43,8 @@ module Steadfast
     # Makes a local variable read node.
     #
     # @param name [String, Symbol]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_lvar_read(name, location: nil)
       raise SyntaxError, 'Invalid identifier name' if !(IDENTIFIER_RE === name)
 
@@ -52,8 +54,8 @@ module Steadfast
     # Makes a literal array node.
     #
     # @param array [Array]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_array(array, location: nil)
       raise ArgumentError, "Not an array" if !array.is_a?(Array)
 
@@ -66,8 +68,8 @@ module Steadfast
     # Makes a literal hash node.
     #
     # @param hash [Hash, P::KeywordHashNode]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_hash(hash, location: nil)
       case hash
       when P::KeywordHashNode
@@ -94,8 +96,8 @@ module Steadfast
     # Makes a literal value node.
     #
     # @param value [any]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_literal(value, location: nil)
       case value
       when Integer, Float, String, Symbol, Range, Regexp, nil, true, false, Class, Module
@@ -113,8 +115,8 @@ module Steadfast
     # be given as a StatementsNode, another type of node, or an array of nodes.
     #
     # @param statements [Array<P::Node>, P::Node]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_statements(statements, location: nil)
       case statements
       in P::StatementsNode
@@ -136,8 +138,8 @@ module Steadfast
     # given as a StatementsNode, another type of node, or an array of nodes.
     #
     # @param statements [Array<P::Node>, P::Node]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_parens(statements, location: nil)
       case statements
       in P::StatementsNode
@@ -159,8 +161,8 @@ module Steadfast
     # Makes a constant node.
     #
     # @param name [String, Symbol]
-    # @param location [P::Location]
-    # @return [P::Node]
+    # @param location [Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
     def make_constant(name, location: nil)
       raise SyntaxError, 'Invalid identifier name' if name !~ /^[A-Z][A-Za-z_\d]*$/
 
@@ -172,7 +174,7 @@ module Steadfast
     # Returns the source location information (filename, line) for the given
     # location.
     #
-    # @param location [P::Node, P::Location]
+    # @param location [Steadfast::P::Node, P::Location]
     # @return [Array] [filename, lineno]
     def __make_get_source_location__(location)
       filename = location.send(:source).__filename__ || raise('No filename set')

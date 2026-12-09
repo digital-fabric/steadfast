@@ -255,4 +255,4 @@ I've also published a blog post describing the work done.
 
 - [ ] Add missing documentation
 - [ ] Finish work on inlining
-- [ ] 
+- [ ]

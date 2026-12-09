@@ -7,8 +7,10 @@ module Steadfast
     require 'prism'
     P = Prism
   else
-    # Tell Ruby to keep script lines in memory, so calling Proc#syntax_tree or
-    # Method#syntax_tree will work.
+    # In Ruby 4.1, we normally rely on Proc#syntax_tree and Method#syntax_tree
+    # to retrieve the AST of procs and methods, respectively. Since those
+    # methods use the Ruby::Prism namespace, which is vendored into the Ruby
+    # runtime, we use this rather than requiring the Prism gem.
     RubyVM.keep_script_lines
     P = Ruby::Prism
   end

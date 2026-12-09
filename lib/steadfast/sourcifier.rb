@@ -155,7 +155,7 @@ module Steadfast
 
     # Converts the given AST to source code.
     #
-    # @param ast [P::Node] AST
+    # @param ast [Steadfast::P::Node] AST
     # @return [String] source code
     def to_source(ast)
       @buffer = +''
@@ -255,7 +255,11 @@ module Steadfast
         block = nil
       end
       emit_code(node.closing_loc)
-      emit_semicolon if !node.opening_loc && node.arguments && node.arguments.arguments.size == 1 && node.arguments.arguments[0].is_a?(P::SplatNode) && !block
+      emit_semicolon if (
+        !node.opening_loc && node.arguments &&
+        node.arguments.arguments.size == 1 &&
+        node.arguments.arguments[0].is_a?(P::SplatNode) && !block
+      )
       emit_whitespace if block
       emit_code(block)
     end
@@ -671,7 +675,7 @@ module Steadfast
 
     # Visits a node with the given visit plan.
     #
-    # @param node [P::Node]
+    # @param node [Steadfast::P::Node]
     # @param plan [Array<Symbol>, Symbol] visit plan
     # @return [void]
     def visit_node_with_plan(node, plan)
@@ -725,7 +729,7 @@ module Steadfast
 
     # Appends a node's location verbatim into the source code buffer.
     #
-    # @param node [P::Node]
+    # @param node [Steadfast::P::Node]
     # @return [void]
     def emit_verbatim(node)
       if node.child_nodes.size > 0
@@ -743,7 +747,7 @@ module Steadfast
 
     # Appends a code location (or a node) into the source code buffer.
     #
-    # @param loc [P::Location, P::Node, nil]
+    # @param loc [Steadfast::P::Location, P::Node, nil]
     # @return [void]
     def emit_code(loc, inhibit_new_line: false)
       return if !loc
@@ -758,7 +762,7 @@ module Steadfast
     # detected, a newline is emitted in order to more accurately be able to
     # translate backtraces if needed.
     #
-    # @param loc [P::Location] code location
+    # @param loc [Steadfast::P::Location] code location
     # @return [void]
     def record_loc_source_mapping(loc, inhibit_new_line:)
       last_loc = loc

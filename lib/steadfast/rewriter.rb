@@ -9,9 +9,9 @@ module Steadfast
     # Rewrites the given AST with a either a hash of node replacements, or a
     # block which is invoked for each node in the AST.
     #
-    # @param ast [P::Node] AST
+    # @param ast [Steadfast::P::Node] AST
     # @replacements [Hash] replacements
-    # @return [P::Node]
+    # @return [Steadfast::P::Node]
     def self.rewrite(ast, **replacements, &rewrite_block)
       raise ArgumentError, "Not an AST" if !ast.is_a?(P::Node)
 
@@ -28,8 +28,8 @@ module Steadfast
     # Visits the given node, and subsequently its subnodes, invoking the rewrite
     # block, and returning either the original node or its replacement.
     #
-    # @param n [P::Node]
-    # @return [P::Node]
+    # @param n [Steadfast::P::Node]
+    # @return [Steadfast::P::Node]
     def visit(n)
       n2 = @block.(n, &@block)
       return n2 if n2 != n
@@ -39,7 +39,7 @@ module Steadfast
         if v.is_a?(P::Node)
           v2 = visit(v)
           changes[k] = v2 if v2 != v
-        elsif v in [P::Node, *]
+        elsif v in [Steadfast::P::Node, *]
           v2 = v.map { visit(it) }
           changes[k] = v2 if v2 != v
         end
