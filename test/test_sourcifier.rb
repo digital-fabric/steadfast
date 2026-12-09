@@ -133,30 +133,24 @@ class SourcifierSourceMapTest < Minitest::Test
     assert_raises(E3) { l.(3) }
   end
 
-  def catch_error
-    yield
-  rescue => e
-    e
-  end
-
   def test_sourcemap_inlined_lambda_exception_backtrace
     l = inlined_lambda(L1)
 
-    e = catch_error { l.(1) }
+    e = capture_exception { l.(1) }
     assert_kind_of E1, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
     assert_equal E1_LINE, line
 
-    e = catch_error { l.(2) }
+    e = capture_exception { l.(2) }
     assert_kind_of E2, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
     assert_equal E2_LINE, line
 
-    e = catch_error { l.(3) }
+    e = capture_exception { l.(3) }
     assert_kind_of E3, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
@@ -167,14 +161,14 @@ class SourcifierSourceMapTest < Minitest::Test
   def test_sourcemap_rewritten_single_line_lambda_exception_backtrace
     l = inlined_lambda(L4)
 
-    e = catch_error { l.(2) }
+    e = capture_exception { l.(2) }
     assert_kind_of E2, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
     assert_equal E2_LINE, line
 
-    e = catch_error { l.(3) }
+    e = capture_exception { l.(3) }
     assert_kind_of E3, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
@@ -216,21 +210,21 @@ class SourcifierSourceMapTest < Minitest::Test
   def test_sourcemap_inlined_lambda_without_inlined_filenames_exception_backtrace
     l = inlined_lambda_without_inlined_filenames(L1)
 
-    e = catch_error { l.(1) }
+    e = capture_exception { l.(1) }
     assert_kind_of E1, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
     assert_equal E1_LINE, line
 
-    e = catch_error { l.(2) }
+    e = capture_exception { l.(2) }
     assert_kind_of E2, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
     assert_equal __FILE__, filename
     assert_equal E5_LINE, line
 
-    e = catch_error { l.(3) }
+    e = capture_exception { l.(3) }
     assert_kind_of E3, e
     bt = Steadfast::SourceMapping.translate_backtrace(e.backtrace)
     filename, line = bt_entry_location(bt.first)
