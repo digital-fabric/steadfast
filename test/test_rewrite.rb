@@ -370,6 +370,7 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     # Test break from loop
     assert_equal 42, l3.(4)
 
+    callsite_line = __LINE__ + 1
     e = capture_exception { l3.(1) }
     assert_kind_of RuntimeError, e
     assert_equal 'foo', e.message
@@ -379,7 +380,7 @@ class SyntheticASTSourceMappingTest < Minitest::Test
     if !Steadfast::PRE_RUBY_4_1
       assert_equal [__FILE__, l_body_line], bt_entry_location(bt[1])
       assert_equal [__FILE__, l_body_line], bt_entry_location(bt[2])
-      assert_equal [__FILE__, __LINE__ - 7], bt_entry_location(bt[3])
+      assert_equal [__FILE__, callsite_line], bt_entry_location(bt[3])
     end
   end
 end
