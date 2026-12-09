@@ -1,3 +1,8 @@
+# 0.9.0 2026-12-09
+
+- Improve documentation
+- Add support for Ruby 3.4
+
 # 0.8.0 2026-12-08
 
 - Add support for Ruby 4.0
