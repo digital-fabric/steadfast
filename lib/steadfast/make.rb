@@ -93,6 +93,50 @@ module Steadfast
       end
     end
 
+    # @param value [Steadfast::P::Node]
+    # @param key_mapping [Hash]
+    # @param rest_name [String, nil]
+    # @return [Steadfast::P::MatchRequiredNode]
+    def make_match_required(value, key_mapping, rest_name = nil, location: nil)
+      node = Steadfast.make_node('v => { a: a, **rest}', location:)
+      assoc_node = node.pattern.elements[0]
+      elements = key_mapping.map { |k, v|
+        assoc_node.copy(
+          key: __make_hash_symbol_key__(k, location:),
+          value: __make_target_node__(v, location:)
+        )
+      }
+      # pp node
+      # exit!
+      Steadfast.rewrite(
+        node,
+        node.value => value,
+        node.pattern => { elements: }
+      )
+    end
+
+    # @param value [Steadfast::P::Node]
+    # @param key_mapping [Hash]
+    # @param rest_name [String, nil]
+    # @return [Steadfast::P::MatchPredicateNode]
+    def make_match_predicate(value, key_mapping, rest_name = nil, location: nil)
+      node = Steadfast.make_node("v in { a: a, **#{rest_name || 'r'}}", location:)
+      assoc_node = node.pattern.elements[0]
+      elements = key_mapping.map { |k, v|
+        assoc_node.copy(
+          key: __make_hash_symbol_key__(k, location:),
+          value: __make_target_node__(v, location:)
+        )
+      }
+      pattern_replacements = { elements: }
+      pattern_replacements[:rest] = nil if rest_name.nil?
+      Steadfast.rewrite(
+        node,
+        node.value => value,
+        node.pattern => pattern_replacements
+      )
+    end
+
     # Makes a literal value node.
     #
     # @param value [any]
@@ -183,11 +227,11 @@ module Steadfast
       case targets
       when Array
         Steadfast.rewrite(node, node => {
-          lefts: targets.map { __make_multi_write_target_node(it, location:) },
+          lefts: targets.map { __make_target_node__(it, location:) },
           value:
         })
       when Steadfast::P::ParametersNode
-        lefts, rest, rights = __make_multi_write_target_nodes_from_parameters_node(targets)
+        lefts, rest, rights = __make_multi_write_target_nodes_from_parameters_node__(targets)
         Steadfast.rewrite(node, node => { lefts:, rest:, rights:, value: })
       else
         raise ArgumentError, "Bad left given"
@@ -201,7 +245,7 @@ module Steadfast
     # @param name [String, Symbol]
     # @param location [Steadfast::P::Node, Steadfast::P::Location]
     # @return [Steadfast::P::MultiWriteNode]
-    def __make_multi_write_target_node(name, location:)
+    def __make_target_node__(name, location:)
       node = Steadfast.make_node("#{name}, _ = [nil]", location:)      
       node.lefts[0] || node.rest
     end
@@ -210,7 +254,7 @@ module Steadfast
     #
     # @param node [Steadfast::P::ParametersNode]
     # @return [Array<Steadfast::P::Node>]
-    def __make_multi_write_target_nodes_from_parameters_node(node)
+    def __make_multi_write_target_nodes_from_parameters_node__(node)
       if node.optionals && !node.optionals.empty?
         raise Steadfast::Error, "Can't convert ParametersNode with optionals"
       end
@@ -219,6 +263,11 @@ module Steadfast
       rest = node.rest
       rights = node.posts
       [lefts, rest, rights]
+    end
+
+    def __make_hash_symbol_key__(name, location:)
+      n = Steadfast.make_node("{ #{name.to_s.inspect}: 1 }", location:)
+      n.elements[0].key
     end
 
     # Returns the source location information (filename, line) for the given

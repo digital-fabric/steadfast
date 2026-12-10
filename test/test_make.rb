@@ -443,3 +443,31 @@ class MakeMultiWriteTest < Minitest::Test
     }
   end
 end
+
+class MakeMatchRequiredTest < Minitest::Test
+  def test_make_match_required
+    value = Steadfast.make_hash({ a: 1, b: 2 })
+    mapping = { a: :foo, b: :bar }
+    n = Steadfast.make_match_required(value, mapping)
+    assert_kind_of Steadfast::P::MatchRequiredNode, n
+
+    foo = nil; bar = nil
+    Steadfast.eval_ast(n, binding:)
+    assert_equal 1, foo
+    assert_equal 2, bar
+  end
+end
+
+class MakeMatchPredicateTest < Minitest::Test
+  def test_make_match_predicate
+    value = Steadfast.make_hash({ a: 1, b: 2 })
+    mapping = { a: :foo, b: :bar }
+    n = Steadfast.make_match_predicate(value, mapping)
+    assert_kind_of Steadfast::P::MatchPredicateNode, n
+
+    foo = nil; bar = nil
+    Steadfast.eval_ast(n, binding:)
+    assert_equal 1, foo
+    assert_equal 2, bar
+  end
+end
