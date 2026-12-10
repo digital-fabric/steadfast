@@ -96,8 +96,6 @@ module Steadfast
       local_variable_read:            :emit_verbatim,
       local_variable_target:          :emit_verbatim,
       local_variable_write:           [:name_loc, :operator_loc, :value],
-      match_predicate:                [:value, :whitespace, :operator_loc, :whitespace, :pattern],
-      match_required:                 [:value, :whitespace, :operator_loc, :whitespace, :pattern],
       match_write:                    [:call],
       module:                         [:module_keyword_loc, :whitespace, :constant_path, :newline, :body, :newline, :end_keyword_loc],
       next:                           [:keyword_loc, :whitespace, :arguments],
@@ -481,6 +479,23 @@ module Steadfast
       emit_code(node.body)
       emit_newline
       emit_code(node.closing_loc)
+    end
+
+    def visit_match_predicate_node(node)
+      emit_code(node.value)
+      emit_whitespace
+      emit_code(node.operator_loc, inhibit_new_line: true)
+      emit_whitespace
+      emit_code(node.pattern, inhibit_new_line: true)
+    end
+
+
+    def visit_match_required_node(node)
+      emit_code(node.value)
+      emit_whitespace
+      emit_code(node.operator_loc, inhibit_new_line: true)
+      emit_whitespace
+      emit_code(node.pattern, inhibit_new_line: true)
     end
 
     def visit_multi_target_node(node)
