@@ -64,7 +64,7 @@ module Steadfast
     # @param call_site [Steadfast::P::LambdaNode, Steadfast::P::DefNode]
     # @return [Array<Array<Steadfast::P::Node>>]
     def __inline_extract_params__(target)
-      params = target.parameters&.parameters
+      params = target.find { it in Steadfast::P::ParametersNode }
       return [[], []] if !params
 
       pparams = []
@@ -138,7 +138,14 @@ module Steadfast
     end
 
     def __inline_rewrite_target_body__(target, lvar_prefix:)
-      Steadfast.rewrite(target.body) { |n|
+      body = target.body
+      if body.is_a?(Steadfast::P::BeginNode) && body.begin_keyword_loc.nil?
+        # fix missing begin loc
+        n2 = Steadfast.make_node('begin; end', location: body)
+        body = body.copy(begin_keyword_loc: n2.begin_keyword_loc)
+      end
+
+      Steadfast.rewrite(body) { |n, &b|
         case n
         in P::LocalVariableWriteNode
           name = :"#{lvar_prefix}#{n.name}"

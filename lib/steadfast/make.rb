@@ -226,6 +226,9 @@ module Steadfast
       node = Steadfast.make_node("_, _ = [nil]", location:)
       case targets
       when Array
+        if targets.size == 1 && targets.first !~ /^\*/
+          targets = targets + ['_']
+        end
         Steadfast.rewrite(node, node => {
           lefts: targets.map { __make_target_node__(it, location:) },
           value:

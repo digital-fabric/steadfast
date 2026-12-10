@@ -3372,3 +3372,224 @@ def infect_an_assertion meth, new_name, dont_flip = false # :nodoc:
   }
 end
 ```
+
+# 2026-12-09
+
+## A Fractal Code Generator
+
+This is a design for a router-like function that explores the routing tree by
+generating code. So, for example, we start with code like this:
+
+```ruby
+->(path) {
+  segments = path.split
+  branch(segments.shift)
+  raise NotFoundError
+}
+```
+
+Calling `branch` would cause the lambda to be rewritten as follows:
+
+```ruby
+->(path) {
+  segments = path.split
+  case segments.shift
+  when 'foo'
+    return 'foobar'
+  when 'bar'
+    branch(segments.shift, 'bar')
+  end
+  raise NotFoundError
+}
+```
+
+The new `branch` call would be expanded recursively into:
+
+```ruby
+->(path, map) {
+  segments = path.split
+  case segments.shift
+  when 'foo'
+    return 'foobar'
+  when 'bar'
+    case segments.shift
+    when nil
+      return 'barbar'
+    when 'baz'
+      return 'barbaz'
+    end
+  end
+  raise NotFoundError
+}
+```
+
+What possible uses are there for this, except as a thunk-like algorithm that's
+exploring a problem space.
+
+# 2026-12-10
+
+## Inlining method calls with blocks
+
+```ruby
+card = ->(title:, &content) {
+  div(class: 'card') {
+    h2 title
+    div {
+      render content.(title:)
+    }
+  }
+}
+
+card_sections = -> {
+  div {
+    1..10.each { |i|
+      card(title: "Card #{i}") { |title:|
+        p "Hello from #{title}"
+      }
+    }
+  }
+}
+
+inlined = -> {
+  div {
+    1..10.each do |i|
+      __1_title = "Card #{__1_i}"
+       { |title:|
+        p "Hello from #{title}"
+      }
+    end
+  }
+}
+```
+
+That's pretty neat! What about a block parameter?
+
+```ruby
+card = ->(title:, &content) {
+  div(class: 'card') {
+    h2 title
+    div(&content)
+  }
+}
+
+card_sections = -> {
+  div {
+    1..10.each { |i|
+      card(title: "Card #{i}") {
+        p "Hello #{i}"
+      }
+    }
+  }
+}
+
+inlined = -> {
+  div {
+    1..10.each do |i|
+      __1_title = "Card #{i}"
+      div(class: 'card') {
+        h2 __1_title
+        div {
+          p "Hello #{i}" # keeps the same lvar as the outer (div) scope
+        }
+      }
+    end
+  }
+}
+```
+
+In order to support calling with blocks, we'll need to change a bit the approach
+to lvar aliasing. Right now, for inlineable call site, we increment a counter,
+and rename all lvars in order to make them unique. However, if we need to
+support passing blocks to inlined method calls, those blocks should have access
+to any variable in their surrounding scope, which means no aliasing is needed?
+
+```ruby
+foo = ->(name) {
+  div {
+    bar {
+      p "Hello, #{name}!"
+    }
+  }
+}
+
+bar = ->(&b) {
+  article {
+    render b
+  }
+}
+
+body = -> {
+  body {
+    foo('world')
+  }
+}
+
+inlined = -> {
+  body {
+    __1_name = 'world'
+    div {
+      article {
+        p "Hello, #{__1_name}"
+      }
+    }
+  }
+}
+```
+
+Well, the LocalVariableReadNode inside the block should automatically be
+aliased, so I don't see any problem in there. Getting back to the block argument
+scenario:
+
+```ruby
+foo = ->(name, &inner) {
+  div {
+    render bar, &inner
+  }
+}
+
+bar = ->(&inner) {
+  article {
+    render &inner
+  }
+}
+
+body = -> {
+  body {
+    foo('world') { p "Hello, #{__1_name}" }
+  }
+}
+
+# intermediate inlining
+inlined_step1 = -> {
+  body {
+    __1_name = 'world'
+    div {
+      bar { p "Hello, #{__1_name}" }
+    }
+  }
+}
+
+inlined_step2 = -> {
+  body {
+    __1_name = 'world'
+    div {
+      article {
+        render { p "Hello, #{__1_name}" }
+      }
+    }
+  }
+}
+
+inlined_step3 = -> {
+  body {
+    __1_name = 'world'
+    div {
+      article {
+        p "Hello, #{__1_name}"
+      }
+    }
+  }
+}
+```
+
+OK, so when a block argument is passed to a call that is inlined, the block node is stored, and inlined wherever it is used as a block argument. If used as a regular argument, it is converted to a proc.
