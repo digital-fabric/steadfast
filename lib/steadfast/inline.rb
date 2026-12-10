@@ -75,7 +75,7 @@ module Steadfast
       pparams.concat(params.posts)
 
       kwparams.concat(params.keywords)
-      kwparags << params.keyword_rest if params.keyword_rest
+      kwparams << params.keyword_rest if params.keyword_rest
 
       [pparams, kwparams]
     end
@@ -103,7 +103,7 @@ module Steadfast
     # @return [String]
     def __inline_rename_param__(node, lvar_prefix:)
       case node
-      when Steadfast::P::RequiredParameterNode
+      when Steadfast::P::RequiredParameterNode, Steadfast::P::RequiredKeywordParameterNode
         "#{lvar_prefix}#{node.name}"
       when Steadfast::P::RestParameterNode
         "*#{lvar_prefix}#{node.name}"
@@ -117,7 +117,24 @@ module Steadfast
     def __inline_rewrite_args_kw__(call_site, args_kw, params_kw, lvar_prefix:)
       return :__nop__ if args_kw.empty? && params_kw.empty?
 
-      raise NotImplementedError
+      value = Steadfast.make_hash(args_kw.first, location: call_site)
+      rest = params_kw.last.is_a?(Steadfast::P::KeywordRestParameterNode) ?
+        "#{lvar_prefix}#{params_kw.last.name}" : nil
+      mapping = params_kw.each_with_object({}) { |n, h|
+        next if n.is_a?(Steadfast::P::KeywordRestParameterNode)
+      
+        h[n.name] = __inline_rename_param__(n, lvar_prefix:)
+      }
+      Steadfast.make_match_predicate(value, mapping, rest, location: call_site)
+      
+#       right = Steadfast.make_hash(hash, location: call_site)
+#       puts '*' * 40
+#       puts Steadfast.to_source(left)
+#       puts
+#       puts Steadfast.to_source(right)
+#       exit!
+# 
+#       raise NotImplementedError
     end
 
     def __inline_rewrite_target_body__(target, lvar_prefix:)
@@ -138,17 +155,6 @@ module Steadfast
           n
         end
       }
-    end
-
-    def __inline_rewrite_args_pos____(args_pos, params_pos)
-  #     node = Steadfast.make_node('a, b = ')
-  #     lvars = [*params.requireds.map(&:name), *params.optionals.map(&:name)]
-  #     values = tail.arguments.arguments
-  #
-  #     l = eval("-> { #{lvars.join(', ')} = [nil] }")
-  #     multi_write_node = Steadfast.to_ast(l).body.body[0]
-  #     Steadfast.rewrite(multi_write_node, multi_write_node.value => { elements: values })
-
     end
   end
 end

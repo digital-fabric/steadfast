@@ -156,17 +156,41 @@ class InlineTest < Minitest::Test
         [foo(x: 2, y: 5), x]
       }
     }
-    assert_raises(NotImplementedError) {
-      ast2 = Steadfast.rewrite(ast) { |n|
-        next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
-        
-        Steadfast.inline_call_node(n, foo_ast, lvar_prefix: '__1_')
-      }
+    
+    ast2 = Steadfast.rewrite(ast) { |n|
+      next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
+
+      Steadfast.inline_call_node(n, foo_ast, lvar_prefix: '__1_')
     }
 
-#     refute_nil Steadfast.find(ast) { it in Steadfast::P::CallNode }
-# 
-#     l = Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
-#     assert_equal [7, 1], l.()
+    refute_nil Steadfast.find(ast) { it in Steadfast::P::CallNode }
+
+    l = Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
+    assert_equal [7, 1], l.()
+  end
+
+  def test_inline_lambda_with_keyword_args_with_rest
+    foo_ast = Steadfast.quote(binding) {
+      ->(x:, y:, **z) {
+        [x, y, z]
+      }
+    }
+    ast = Steadfast.quote(binding) {
+      ->() {
+        x = 1
+        [foo(x: 2, y: 5), x]
+      }
+    }
+    
+    ast2 = Steadfast.rewrite(ast) { |n|
+      next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
+
+      Steadfast.inline_call_node(n, foo_ast, lvar_prefix: '__1_')
+    }
+
+    refute_nil Steadfast.find(ast) { it in Steadfast::P::CallNode }
+
+    l = Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
+    assert_equal [[2, 5, {}], 1], l.()
   end
 end
