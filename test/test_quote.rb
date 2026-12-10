@@ -180,11 +180,33 @@ class QuoteTest < Minitest::Test
     n2 = quote(binding) {
       -> {
         foo
+        ()
         bar
         nil
       }
     }
     assert_source_match Steadfast.to_source(n2), Steadfast.to_source(n1)
+  end
+
+  def test_quote_unquote_nop_lambda_body_alone
+    n1 = quote(binding) {
+      -> {
+        unquote(:__nop__)
+      }
+    }
+    n2 = quote(binding) {
+      -> {
+        ()
+      }
+    }
+    assert_source_match Steadfast.to_source(n2), Steadfast.to_source(n1)
+  end
+
+  def test_quote_unquote_nop_naked
+    n1 = quote(binding) {
+      unquote(:__nop__)
+    }
+    assert_kind_of Steadfast::P::ParenthesesNode, n1
   end
 
   def eval_quote(binding = nil, &)
@@ -222,7 +244,7 @@ class UnquoteTest < Minitest::Test
 
   def test_unquote_nop
     assert_kind_of Steadfast::P::NilNode, unquote(nil)
-    assert_nil unquote(:__nop__)
+    assert_kind_of Steadfast::P::ParenthesesNode, unquote(:__nop__)
   end
 end
 
