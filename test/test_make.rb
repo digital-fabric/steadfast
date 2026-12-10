@@ -399,3 +399,47 @@ class MakeParensTest < Minitest::Test
     assert_raises(ArgumentError) { Steadfast.make_parens([:foo]) }
   end
 end
+
+class MakeMultiWriteTest < Minitest::Test
+  def test_make_multi_write
+    n = Steadfast.make_multi_write([:x, :y], Steadfast.make_node('[3, 4]'))
+    assert_kind_of Steadfast::P::MultiWriteNode, n
+    
+    ast = Steadfast.quote(binding) {
+      -> {
+        unquote(n)
+        [x ** 2, y ** 2]
+      }
+    }
+    l = Steadfast.eval_ast(ast)
+    assert_equal [9, 16], l.()
+  end
+
+  def test_make_multi_write_with_parameters_node
+    nl = Steadfast.quote { ->(a, *b, c) {} }
+    np = nl.parameters.parameters
+    assert_kind_of Steadfast::P::ParametersNode, np
+
+    n = Steadfast.make_multi_write(np, Steadfast.make_array([1, 2, 3, 4, 5]))
+    assert_kind_of Steadfast::P::MultiWriteNode, n
+    
+    ast = Steadfast.quote(binding) {
+      -> {
+        unquote(n)
+        [a, b, c]
+      }
+    }
+    l = Steadfast.eval_ast(ast)
+    assert_equal [1, [2, 3, 4], 5], l.()
+  end
+
+  def test_make_multi_write_with_parameters_node_with_optionals
+    nl = Steadfast.quote { ->(a, b = 2) {} }
+    np = nl.parameters.parameters
+    assert_kind_of Steadfast::P::ParametersNode, np
+
+    assert_raises(Steadfast::Error) {
+      Steadfast.make_multi_write(np, Steadfast.make_array([]))
+    }
+  end
+end

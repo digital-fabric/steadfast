@@ -169,7 +169,57 @@ module Steadfast
       make_node(name.to_s, location:)
     end
 
+    # Makes a multi write node (multi variable assignment), with the given left
+    # and right sides. The left argument can be either an array of target names,
+    # which can be local variables, instance variables, splat expressions etc;
+    # or a ParametersNode.
+    #
+    # @param targets [Array<String, Symbol>, Steadfast::P::ParametersNode]
+    # @param value [Steadfast::P::Node]
+    # @param location [Steadfast::P::Node, Steadfast::P::Location]
+    # @return [Steadfast::P::Node]
+    def make_multi_write(targets, value, location: nil)
+      node = Steadfast.make_node("_, _ = [nil]", location:)
+      case targets
+      when Array
+        Steadfast.rewrite(node, node => {
+          lefts: targets.map { __make_multi_write_target_node(it, location:) },
+          value:
+        })
+      when Steadfast::P::ParametersNode
+        lefts, rest, rights = __make_multi_write_target_nodes_from_parameters_node(targets)
+        Steadfast.rewrite(node, node => { lefts:, rest:, rights:, value: })
+      else
+        raise ArgumentError, "Bad left given"
+      end
+    end
+
     private
+
+    # Makes a multi write target node from the given name.
+    #
+    # @param name [String, Symbol]
+    # @param location [Steadfast::P::Node, Steadfast::P::Location]
+    # @return [Steadfast::P::MultiWriteNode]
+    def __make_multi_write_target_node(name, location:)
+      node = Steadfast.make_node("#{name}, _ = [nil]", location:)      
+      node.lefts[0] || node.rest
+    end
+
+    # Extracts multi write lefts, rest, rights targets from a ParametersNode.
+    #
+    # @param node [Steadfast::P::ParametersNode]
+    # @return [Array<Steadfast::P::Node>]
+    def __make_multi_write_target_nodes_from_parameters_node(node)
+      if node.optionals && !node.optionals.empty?
+        raise Steadfast::Error, "Can't convert ParametersNode with optionals"
+      end
+      
+      lefts = node.requireds
+      rest = node.rest
+      rights = node.posts
+      [lefts, rest, rights]
+    end
 
     # Returns the source location information (filename, line) for the given
     # location.
