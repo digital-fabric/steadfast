@@ -1,3 +1,10 @@
+# 0.10.0 2026-12-10
+
+- Fix inlining of methods/procs with rescue block
+- Add `Steadfast.inline_call_node`
+- Use empty parens `()` for unquoting `:__nop__`
+- Add `Steadfast.make_multi_write`
+
 # 0.9.0 2026-12-09
 
 - Improve documentation
