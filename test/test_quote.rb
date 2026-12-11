@@ -180,7 +180,6 @@ class QuoteTest < Minitest::Test
     n2 = quote(binding) {
       -> {
         foo
-        ()
         bar
         nil
       }
@@ -195,9 +194,7 @@ class QuoteTest < Minitest::Test
       }
     }
     n2 = quote(binding) {
-      -> {
-        ()
-      }
+      -> {}
     }
     assert_source_match Steadfast.to_source(n2), Steadfast.to_source(n1)
   end
@@ -207,6 +204,16 @@ class QuoteTest < Minitest::Test
       unquote(:__nop__)
     }
     assert_kind_of Steadfast::P::ParenthesesNode, n1
+  end
+
+  def test_quote_unquote_nop_expr
+    n1 = quote(binding) {
+      foo(unquote(:__nop__))
+    }
+    n2 = quote(binding) {
+      foo()
+    }
+    assert_source_match Steadfast.to_source(n2), Steadfast.to_source(n1)
   end
 
   def eval_quote(binding = nil, &)

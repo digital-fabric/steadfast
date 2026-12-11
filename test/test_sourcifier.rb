@@ -259,3 +259,17 @@ class SourcifierDerivedASTTest < Minitest::Test
     assert_equal 42, l3.(1)
   end
 end
+
+class SourcifierParensWithNopTest < Minitest::Test
+  def test_sourcifier_parens_nop
+    l1 = -> {
+      foo
+      (:__nop__)
+      bar
+    }
+
+    ast1 = Steadfast.to_ast(l1)
+
+    assert_source_match "-> { foo; bar }", Steadfast.to_source(ast1)
+  end
+end

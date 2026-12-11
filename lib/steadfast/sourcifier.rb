@@ -106,7 +106,6 @@ module Steadfast
       optional_parameter:             [:name_loc, :whitespace, :operator_loc, :whitespace, :value],
       optional_keyword_parameter:     [:name_loc, :whitespace, :value],
       or:                             [:left, :whitespace, :operator_loc, :whitespace, :right],
-      parentheses:                    [:opening_loc, :body, :closing_loc],
       post_execution:                 [:keyword_loc, :whitespace, :opening_loc, :newline, :statements, :newline, :closing_loc],
       pre_execution:                  [:keyword_loc, :whitespace, :opening_loc, :newline, :statements, :newline, :closing_loc],
       program:                        [:statements],
@@ -549,6 +548,17 @@ module Steadfast
         comma = true
         emit_code(node.block)
       end
+    end
+
+    def visit_parentheses_node(node)
+      # Do not emit (:__nop__)
+      return if node.body in Steadfast::P::StatementsNode(
+        body: [Steadfast::P::SymbolNode(unescaped: '__nop__')]
+      )
+      
+      emit_code(node.opening_loc)
+      emit_code(node.body)
+      emit_code(node.closing_loc)
     end
 
     def visit_range_node(node)

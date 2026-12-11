@@ -169,7 +169,9 @@ module Steadfast
     def __unquote_convert_value__(value, location)
       case value
       when :__nop__
-        Steadfast.make_parens([])
+        # See also Sourcifier#visit_parentheses_node, which looks for this
+        # notation and emits nothing in its place
+        Steadfast.make_node('(:__nop__)')
       when Integer, Float, String, Symbol, Range, Regexp, nil, true, false, Hash, Class, Module
         Steadfast.make_literal(value, location:)
       when Array
