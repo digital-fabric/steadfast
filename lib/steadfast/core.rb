@@ -34,15 +34,34 @@ module Steadfast
       Sourcifier.new(**opts).to_source(ast)
     end
 
-    # Rewrites the given AST using the given hash of node replacements or a
-    # rewrite block. Returns either the original AST, or a copy with changes.
+    # Rewrites the given AST with a either a hash of node replacements, or a
+    # block which is invoked for each node in the AST.
     #
-    # @param ast [Steadfast::P::Node]
-    # @param replacements [Hash]
+    # @param ast [Steadfast::P::Node] AST
+    # @replacements [Hash] replacements
     # @return [Steadfast::P::Node]
-    def rewrite(ast, **replacements, &block)
-      Rewriter.rewrite(ast, **replacements, &block)
+    def rewrite(ast, **replacements, &rewrite_block)
+      raise ArgumentError, "Not an AST" if !ast.is_a?(P::Node)
+
+      rewrite_block ||= ->(n) do
+        if (v = replacements[n]) && v.is_a?(Hash)
+          n.copy(**v)
+        else
+          replacements.key?(n) ? replacements[n] : n
+        end
+      end
+      ast.accept(Rewriter.new(&rewrite_block))
     end
+
+    # # Rewrites the given AST using the given hash of node replacements or a
+    # # rewrite block. Returns either the original AST, or a copy with changes.
+    # #
+    # # @param ast [Steadfast::P::Node]
+    # # @param replacements [Hash]
+    # # @return [Steadfast::P::Node]
+    # def rewrite(ast, **replacements, &block)
+    #   Rewriter.rewrite(ast, **replacements, &block)
+    # end
 
     # Evaluates the given AST in the context of the given receiver, class or
     # binding. If the receiver: option is given, an instance_eval is performed.

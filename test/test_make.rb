@@ -404,7 +404,7 @@ class MakeMultiWriteTest < Minitest::Test
   def test_make_multi_write
     n = Steadfast.make_multi_write([:x, :y], Steadfast.make_node('[3, 4]'))
     assert_kind_of Steadfast::P::MultiWriteNode, n
-    
+
     ast = Steadfast.quote(binding) {
       -> {
         unquote(n)
@@ -422,7 +422,7 @@ class MakeMultiWriteTest < Minitest::Test
 
     n = Steadfast.make_multi_write(np, Steadfast.make_array([1, 2, 3, 4, 5]))
     assert_kind_of Steadfast::P::MultiWriteNode, n
-    
+
     ast = Steadfast.quote(binding) {
       -> {
         unquote(n)
@@ -450,7 +450,7 @@ class MakeMultiWriteTest < Minitest::Test
 
     n = Steadfast.make_multi_write(np, Steadfast.make_array([42]))
     assert_kind_of Steadfast::P::LocalVariableWriteNode, n
-    
+
     ast = Steadfast.quote(binding) {
       -> {
         unquote(n)

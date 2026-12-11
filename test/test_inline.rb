@@ -193,7 +193,7 @@ class InlineCallNodeTest < Minitest::Test
     assert_raises(Steadfast::Error) {
       ast2 = Steadfast.rewrite(ast) { |n|
         next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
-        
+
         Steadfast.inline_call_node(n, foo_ast, lvar_prefix: '__2_')
       }
     }
@@ -211,7 +211,7 @@ class InlineCallNodeTest < Minitest::Test
         [foo(x: 2, y: 5), x]
       }
     }
-    
+
     ast2 = Steadfast.rewrite(ast) { |n|
       next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
 
@@ -236,7 +236,7 @@ class InlineCallNodeTest < Minitest::Test
         [foo(x: 2, y: 5), x]
       }
     }
-    
+
     ast2 = Steadfast.rewrite(ast) { |n|
       next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
 
@@ -261,7 +261,7 @@ class InlineCallNodeTest < Minitest::Test
         [foo(5, 4, 3, 2, 1, x: 2, y: 5, foo: 42), x]
       }
     }
-    
+
     ast2 = Steadfast.rewrite(ast) { |n|
       next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
 
@@ -279,7 +279,7 @@ class InlineCallNodeFromMethodTest < Minitest::Test
   def foo(x, y)
     x + y
   end
-  
+
   def test_inline_call_node_from_method
     foo_ast = Steadfast.to_ast(method(:foo))
     ast = Steadfast.quote(binding) {
@@ -308,10 +308,10 @@ class InlineCallNodeBeginBlockTest < Minitest::Test
   rescue => e
     e
   end
-  
+
   def test_inline_call_node_with_begin_rescue_block
     foo_ast = Steadfast.to_ast(method(:foo))
-    
+
     ast = Steadfast.quote(binding) {
       ->() {
         x = 1
@@ -365,7 +365,7 @@ class InlineCallNodeWithBlockTest < Minitest::Test
 
   def test_inline_call_node_with_nested_blocks
     @buf = []
-    
+
     div_ast = Steadfast.quote(binding) {
       ->(&block) {
         @buf << :div_in

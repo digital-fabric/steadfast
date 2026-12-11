@@ -552,10 +552,10 @@ module Steadfast
 
     def visit_parentheses_node(node)
       # Do not emit (:__nop__)
-      return if node.body in Steadfast::P::StatementsNode(
-        body: [Steadfast::P::SymbolNode(unescaped: '__nop__')]
+      return if node.body in P::StatementsNode(
+        body: [P::SymbolNode(unescaped: '__nop__')]
       )
-      
+
       emit_code(node.opening_loc)
       emit_code(node.body)
       emit_code(node.closing_loc)

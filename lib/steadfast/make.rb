@@ -57,7 +57,7 @@ module Steadfast
     # @param value [Steadfast::P::Node]
     # @return [Steadfast::P::LocalVariableWriteNode]
     def make_lvar_write(name, value, location: nil)
-      name = name.name if name.is_a?(Steadfast::P::RequiredParameterNode)
+      name = name.name if name.is_a?(P::RequiredParameterNode)
       raise SyntaxError, 'Invalid identifier name' if !(IDENTIFIER_RE === name)
 
       node = make_node("#{name.to_s} = 1", lvars: [name.to_sym], location:)
@@ -240,7 +240,7 @@ module Steadfast
       case targets
       when Array
         if targets.size == 1 && targets.first !~ /^\*/
-          if value.is_a?(Steadfast::P::ArrayNode) && value.elements.size == 1
+          if value.is_a?(P::ArrayNode) && value.elements.size == 1
             return make_lvar_write(targets.first, value.elements.first, location:)
           end
           targets = targets + ['_']
@@ -249,7 +249,7 @@ module Steadfast
           lefts: targets.map { __make_target_node__(it, location:) },
           value:
         })
-      when Steadfast::P::ParametersNode
+      when P::ParametersNode
         # if value.is_a?(Steadfast::P::Array) && value.elements.size == 1
         #   return make_lvar_write(targets.first, value.elements.first, location:)
         # end
@@ -258,7 +258,7 @@ module Steadfast
         if (lefts.size == 1) && !rest && rights.empty?
           return make_lvar_write(lefts.first, value.elements.first, location:)
         end
-        
+
         Steadfast.rewrite(node, node => { lefts:, rest:, rights:, value: })
       else
         raise ArgumentError, "Bad left given"
@@ -273,7 +273,7 @@ module Steadfast
     # @param location [Steadfast::P::Node, Steadfast::P::Location]
     # @return [Steadfast::P::MultiWriteNode]
     def __make_target_node__(name, location:)
-      node = Steadfast.make_node("#{name}, _ = [nil]", location:)      
+      node = Steadfast.make_node("#{name}, _ = [nil]", location:)
       node.lefts[0] || node.rest
     end
 
@@ -285,7 +285,7 @@ module Steadfast
       if node.optionals && !node.optionals.empty?
         raise Steadfast::Error, "Can't convert ParametersNode with optionals"
       end
-      
+
       lefts = node.requireds
       rest = node.rest
       rights = node.posts

@@ -5,7 +5,7 @@ module Steadfast
     # Returns the inlined body of the given target, with all its local variables
     # renamed with the given prefix, and assigned the values in the given call
     # site.
-    # 
+    #
     # @param call_site [Steadfast::P::CallNode]
     # @param target [Steadfast::P::LambdaNode, Steadfast::P::DefNode]
     # @param lvar_prefix [String, Symbol]
@@ -67,7 +67,7 @@ module Steadfast
     # @param call_site [Steadfast::P::LambdaNode, Steadfast::P::DefNode]
     # @return [Array<Array<Steadfast::P::Node>>]
     def __inline_extract_params__(target)
-      params = target.find { it in Steadfast::P::ParametersNode }
+      params = target.find { it in P::ParametersNode }
       return [[], []] if !params
 
       pparams = []
@@ -107,11 +107,11 @@ module Steadfast
     # @return [String]
     def __inline_rename_param__(node, lvar_prefix:)
       case node
-      when Steadfast::P::RequiredParameterNode, Steadfast::P::RequiredKeywordParameterNode
+      when P::RequiredParameterNode, P::RequiredKeywordParameterNode
         "#{lvar_prefix}#{node.name}"
-      when Steadfast::P::RestParameterNode
+      when P::RestParameterNode
         "*#{lvar_prefix}#{node.name}"
-      when Steadfast::P::OptionalParameterNode
+      when P::OptionalParameterNode
         raise Steadfast::Error, "Can't inline a method call whose target has optional parameters"
       else
         raise NotImplementedError
@@ -130,11 +130,11 @@ module Steadfast
       return :__nop__ if args_kw.empty? && params_kw.empty?
 
       value = Steadfast.make_hash(args_kw.first, location: call_site)
-      rest = params_kw.last.is_a?(Steadfast::P::KeywordRestParameterNode) ?
+      rest = params_kw.last.is_a?(P::KeywordRestParameterNode) ?
         "#{lvar_prefix}#{params_kw.last.name}" : nil
       mapping = params_kw.each_with_object({}) { |n, h|
-        next if n.is_a?(Steadfast::P::KeywordRestParameterNode)
-      
+        next if n.is_a?(P::KeywordRestParameterNode)
+
         h[n.name] = __inline_rename_param__(n, lvar_prefix:)
       }
       Steadfast.make_match_predicate(value, mapping, rest, location: call_site)
@@ -148,7 +148,7 @@ module Steadfast
     # @return [Steadfast::P::Node]
     def __inline_rewrite_target_body__(target, lvar_prefix:)
       body = target.body
-      if body.is_a?(Steadfast::P::BeginNode) && body.begin_keyword_loc.nil?
+      if body.is_a?(P::BeginNode) && body.begin_keyword_loc.nil?
         # fix missing begin loc
         n2 = Steadfast.make_node('begin; end', location: body)
         body = body.copy(begin_keyword_loc: n2.begin_keyword_loc)
@@ -183,7 +183,7 @@ module Steadfast
       block = call_site.block
       return target if !block
 
-      block_parameter_node = target.find { it in Steadfast::P::BlockParameterNode }
+      block_parameter_node = target.find { it in P::BlockParameterNode }
       return target if !block_parameter_node
 
       # pp target
@@ -191,8 +191,8 @@ module Steadfast
 
       Steadfast.rewrite(target) { |n|
         case n
-        in Steadfast::P::CallNode(
-          receiver: Steadfast::P::LocalVariableReadNode(name: block_param),
+        in P::CallNode(
+          receiver: P::LocalVariableReadNode(name: block_param),
           name: :call
         )
           lvar_prefix = "#{lvar_prefix}b_"

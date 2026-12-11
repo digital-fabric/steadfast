@@ -30,7 +30,7 @@ module Steadfast
       n.deconstruct_keys(nil).each do |k, v|
         if v.is_a?(P::Node)
           visit(v)
-        elsif v in [Steadfast::P::Node, *]
+        elsif v in [P::Node, *]
           v.each { visit(it) }
         end
       end
