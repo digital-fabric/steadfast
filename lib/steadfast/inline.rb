@@ -11,6 +11,8 @@ module Steadfast
     # @param lvar_prefix [String, Symbol]
     # @return [Steadfast::P::Node]
     def inline_call_node(call_site, target, lvar_prefix:)
+      target = __inline_rewrite_block_argument__(call_site, target, lvar_prefix:)
+
       Steadfast.quote(binding) {
         (
           unquote(__inline_assign_target_args__(call_site, target, lvar_prefix:))
@@ -30,6 +32,7 @@ module Steadfast
     def __inline_assign_target_args__(call_site, target, lvar_prefix:)
       args_pos, args_kw = __inline_extract_args__(call_site)
       params_pos, params_kw = __inline_extract_params__(target)
+
       Steadfast.quote(binding) {
         unquote(__inline_rewrite_args_pos__(call_site, args_pos, params_pos, lvar_prefix:))
         unquote(__inline_rewrite_args_kw__(call_site, args_kw, params_kw, lvar_prefix:))
@@ -92,7 +95,8 @@ module Steadfast
 
       Steadfast.make_multi_write(
         params_pos.map { __inline_rename_param__(it, lvar_prefix:) },
-        Steadfast.make_array(args_pos)
+        Steadfast.make_array(args_pos, location: call_site),
+        location: call_site
       )
     end
 
@@ -114,6 +118,14 @@ module Steadfast
       end
     end
 
+    # Returns a match predicate for assigning keyword arguments to renamed
+    # parameters.
+    #
+    # @param call_site [Steadfast::P::CallNode]
+    # @param args_kw [Array<Steadfast::P::Node>]
+    # @param params_kw [Array<Steadfast::P::Node>]
+    # @param lvar_prefix [String]
+    # @return [Steadfast::P::Node]
     def __inline_rewrite_args_kw__(call_site, args_kw, params_kw, lvar_prefix:)
       return :__nop__ if args_kw.empty? && params_kw.empty?
 
@@ -126,17 +138,14 @@ module Steadfast
         h[n.name] = __inline_rename_param__(n, lvar_prefix:)
       }
       Steadfast.make_match_predicate(value, mapping, rest, location: call_site)
-      
-#       right = Steadfast.make_hash(hash, location: call_site)
-#       puts '*' * 40
-#       puts Steadfast.to_source(left)
-#       puts
-#       puts Steadfast.to_source(right)
-#       exit!
-# 
-#       raise NotImplementedError
     end
 
+    # Rewrites the inline target AST, renaming local variable reads and
+    # writes by prefixing them with the given prefix.
+    #
+    # @param target [Steadfast::P::Node]
+    # @param lvar_prefix [String]
+    # @return [Steadfast::P::Node]
     def __inline_rewrite_target_body__(target, lvar_prefix:)
       body = target.body
       if body.is_a?(Steadfast::P::BeginNode) && body.begin_keyword_loc.nil?
@@ -150,7 +159,7 @@ module Steadfast
         in P::LocalVariableWriteNode
           name = :"#{lvar_prefix}#{n.name}"
           n2 = Steadfast.make_node("#{name} = 1", lvars: [name], location: n)
-          Steadfast.rewrite(n2, n2 => { value: n.value })
+          Steadfast.rewrite(n2, n2 => { value: Steadfast.rewrite(n.value, &b) })
         in P::LocalVariableReadNode
           name = :"#{lvar_prefix}#{n.name}"
           Steadfast.make_node(name.to_s, lvars: [name], location: n)
@@ -158,6 +167,39 @@ module Steadfast
           name = :"#{lvar_prefix}#{n.name}"
           n2 = Steadfast.make_node("#{name}, _ = 1", location: n)
           n2.lefts[0]
+        else
+          n
+        end
+      }
+    end
+
+    # Rewrites the call site block by inlining it into the inline target.
+    #
+    # @param call_site [Steadfast::P::CallNode]
+    # @param target [Steadfast::P::Node]
+    # @param lvar_prefix [String]
+    # @return [Steadfast::P::Node]
+    def __inline_rewrite_block_argument__(call_site, target, lvar_prefix:)
+      block = call_site.block
+      return target if !block
+
+      block_parameter_node = target.find { it in Steadfast::P::BlockParameterNode }
+      return target if !block_parameter_node
+
+      # pp target
+      block_param = block_parameter_node.name
+
+      Steadfast.rewrite(target) { |n|
+        case n
+        in Steadfast::P::CallNode(
+          receiver: Steadfast::P::LocalVariableReadNode(name: block_param),
+          name: :call
+        )
+          lvar_prefix = "#{lvar_prefix}b_"
+          Steadfast.quote(binding) {
+            unquote(__inline_assign_target_args__(n, block, lvar_prefix: ''))
+            unquote(__inline_rewrite_target_body__(block, lvar_prefix: ''))
+          }
         else
           n
         end

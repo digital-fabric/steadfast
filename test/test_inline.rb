@@ -2,7 +2,7 @@
 
 require_relative './helper'
 
-class InlineTest < Minitest::Test
+class InlineCallNodeTest < Minitest::Test
   def test_inline_call_node_simple_no_args
     foo_ast = Steadfast.quote(binding) { ->() { :foo } }
     buf = []
@@ -275,7 +275,7 @@ class InlineTest < Minitest::Test
   end
 end
 
-class InlineFromMethodTest < Minitest::Test
+class InlineCallNodeFromMethodTest < Minitest::Test
   def foo(x, y)
     x + y
   end
@@ -302,7 +302,7 @@ class InlineFromMethodTest < Minitest::Test
   end
 end
 
-class InlineBeginBlockTest < Minitest::Test
+class InlineCallNodeBeginBlockTest < Minitest::Test
   def foo(x, y)
     raise 'BOOM'
   rescue => e
@@ -338,6 +338,74 @@ class InlineBeginBlockTest < Minitest::Test
   end
 end
 
-# More test scenarios:
-#
-# - inlining a call site with a block- both block param and actual blocks
+class InlineCallNodeWithBlockTest < Minitest::Test
+  def test_inline_call_node_with_block
+    foo_ast = Steadfast.quote(binding) {
+      ->(x, &block) {
+        block.(x)
+      }
+    }
+    ast = Steadfast.quote(binding) {
+      ->() {
+        foo(42) { |y| y + 3 }
+      }
+    }
+    ast2 = Steadfast.rewrite(ast) { |n|
+      next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :foo))
+
+      Steadfast.inline_call_node(n, foo_ast, lvar_prefix: '__1_')
+    }
+
+    # puts format_src(Steadfast.to_source(ast2))
+    refute_nil Steadfast.find(ast) { it in Steadfast::P::CallNode }
+
+    l = Steadfast.eval_ast(ast2, binding:, translate_backtrace: true)
+    assert_equal 45, l.()
+  end
+
+  def test_inline_call_node_with_nested_blocks
+    @buf = []
+    
+    div_ast = Steadfast.quote(binding) {
+      ->(&block) {
+        @buf << :div_in
+        block.()
+        @buf << :div_out
+      }
+    }
+    ast = Steadfast.quote(binding) {
+      -> {
+        div {
+          div {
+            div {
+              @buf << 1
+            }
+          }
+        }
+      }
+    }
+
+    last_inline_id = 0
+    ast2 = Steadfast.rewrite(ast) { |n, &b|
+      next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :div))
+
+      n2 = Steadfast.inline_call_node(n, div_ast, lvar_prefix: "__#{last_inline_id += 1}_")
+      Steadfast.rewrite(n2, &b)
+    }
+
+    r = Steadfast.eval_ast(ast2, binding:).()
+    assert_equal [:div_in, :div_in, :div_in, 1, :div_out, :div_out, :div_out], r
+  end
+
+  def test_inline_call_node_method_target_with_block
+    skip
+  end
+
+  def test_inline_call_node_method_target_with_block_using_yield
+    skip
+  end
+
+  def test_inline_call_node_with_block_argument
+    skip
+  end
+end
