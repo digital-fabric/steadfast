@@ -44,11 +44,24 @@ module Steadfast
     #
     # @param name [String, Symbol]
     # @param location [Steadfast::P::Location]
-    # @return [Steadfast::P::Node]
+    # @return [Steadfast::P::LocalVariableReadNode]
     def make_lvar_read(name, location: nil)
       raise SyntaxError, 'Invalid identifier name' if !(IDENTIFIER_RE === name)
 
       make_node(name.to_s, lvars: [name.to_sym], location:)
+    end
+
+    # Makes a local variable write node.
+    #
+    # @param name [String, Symbol, Steadfast::P::RequiredParameterNode]
+    # @param value [Steadfast::P::Node]
+    # @return [Steadfast::P::LocalVariableWriteNode]
+    def make_lvar_write(name, value, location: nil)
+      name = name.name if name.is_a?(Steadfast::P::RequiredParameterNode)
+      raise SyntaxError, 'Invalid identifier name' if !(IDENTIFIER_RE === name)
+
+      node = make_node("#{name.to_s} = 1", lvars: [name.to_sym], location:)
+      node.copy(value: value)
     end
 
     # Makes a literal array node.
@@ -227,6 +240,9 @@ module Steadfast
       case targets
       when Array
         if targets.size == 1 && targets.first !~ /^\*/
+          if value.is_a?(Steadfast::P::ArrayNode) && value.elements.size == 1
+            return make_lvar_write(targets.first, value.elements.first, location:)
+          end
           targets = targets + ['_']
         end
         Steadfast.rewrite(node, node => {
@@ -234,7 +250,15 @@ module Steadfast
           value:
         })
       when Steadfast::P::ParametersNode
+        # if value.is_a?(Steadfast::P::Array) && value.elements.size == 1
+        #   return make_lvar_write(targets.first, value.elements.first, location:)
+        # end
+
         lefts, rest, rights = __make_multi_write_target_nodes_from_parameters_node__(targets)
+        if (lefts.size == 1) && !rest && rights.empty?
+          return make_lvar_write(lefts.first, value.elements.first, location:)
+        end
+        
         Steadfast.rewrite(node, node => { lefts:, rest:, rights:, value: })
       else
         raise ArgumentError, "Bad left given"

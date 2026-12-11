@@ -442,6 +442,24 @@ class MakeMultiWriteTest < Minitest::Test
       Steadfast.make_multi_write(np, Steadfast.make_array([]))
     }
   end
+
+  def test_make_multi_write_single_assignment
+    nl = Steadfast.quote { ->(a) {} }
+    np = nl.parameters.parameters
+    assert_kind_of Steadfast::P::ParametersNode, np
+
+    n = Steadfast.make_multi_write(np, Steadfast.make_array([42]))
+    assert_kind_of Steadfast::P::LocalVariableWriteNode, n
+    
+    ast = Steadfast.quote(binding) {
+      -> {
+        unquote(n)
+        [a]
+      }
+    }
+    l = Steadfast.eval_ast(ast)
+    assert_equal [42], l.()
+  end
 end
 
 class MakeMatchRequiredTest < Minitest::Test
