@@ -74,17 +74,17 @@ module Steadfast
     # @param receiver: [any, nil] instance_eval receiver
     # @param class: [Class, nil] class_eval receiver
     # @param binding: [Binding, nil] binding
-    # @param translate_backtrace [true, false] auto translate exception backtraces
+    # @param translate_backtrace [true, false, :top_level] auto translate exception backtraces
     # @return [any]
     def eval_ast(ast, source_location: nil, **opts)
       raise ArgumentError, "Not an AST" if !ast.is_a?(P::Node)
 
       source_location = compute_eval_source_location(source_location)
-      ast = eval_ast_translate_backtrace(ast) if opts[:translate_backtrace]
-      src = to_source(ast, source_location:, sourcemap: true, frozen_string_literal: true)
-      if source_location[0] =~ /^\(steadfast-/
-        save_source(source_location[0], src)
+      if opts[:translate_backtrace]
+        ast = eval_ast_translate_backtrace(ast, opts[:translate_backtrace])
       end
+      src = to_source(ast, source_location:, sourcemap: true, frozen_string_literal: true)
+      save_source(source_location[0], src) if source_location[0] =~ /^\(steadfast-/
 
       if (receiver = opts[:receiver])
         receiver.instance_eval(src, *source_location)
@@ -173,8 +173,11 @@ module Steadfast
     # rewritten to include backtrace translation, as well as the top-level node.
     #
     # @param ast [Steadfast::P::Node]
+    # @param translate [true, :top_level]
     # @return [Steadfast::P::Node]
-    def eval_ast_translate_backtrace(ast)
+    def eval_ast_translate_backtrace(ast, action)
+      return eval_ast_wrapper_ast(ast) if action == :top_level
+
       ast = Steadfast.rewrite(ast) do |n|
         case n
         when P::DefNode, P::LambdaNode

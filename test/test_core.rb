@@ -183,6 +183,28 @@ class EvalASTTest < Minitest::Test
     assert_match /^#{__FILE__}:#{line}/, e.backtrace[0]
   end
 
+  def test_eval_ast_translate_backtrace_top_level_lambdas
+    line = __LINE__ + 5
+    buf = []
+    ast = Steadfast.quote(binding) {
+      ->() {
+        buf << :hi
+        raise MyError
+      }
+    }
+
+    e = capture_exception { Steadfast.eval_ast(ast, binding:).() }
+    assert_equal [:hi], buf
+    assert_kind_of MyError, e
+    assert_match /^\(steadfast.+/, e.backtrace[0]
+
+    buf = []
+    e = capture_exception { Steadfast.eval_ast(ast, binding:, translate_backtrace: :top_level).() }
+    assert_kind_of MyError, e
+    assert_equal [:hi], buf
+    assert_match /^\(steadfast.+/, e.backtrace[0]
+  end
+
   def test_eval_ast_translate_backtrace_defs
     line = __LINE__ + 3
     ast = Steadfast.quote(binding) {
@@ -214,6 +236,26 @@ class EvalASTTest < Minitest::Test
     buf = []
     e = capture_exception { Steadfast.eval_ast(ast, binding:, translate_backtrace: true) }
     assert_kind_of MyError, e
+    assert_match /^#{__FILE__}:#{line}/, e.backtrace[0]
+  end
+
+  def test_eval_ast_translate_backtrace_top_level
+    line = __LINE__ + 4
+    buf = []
+    ast = Steadfast.quote(binding) {
+      buf << :hi
+      raise MyError
+    }
+
+    e = capture_exception { Steadfast.eval_ast(ast, binding:).() }
+    assert_equal [:hi], buf
+    assert_kind_of MyError, e
+    assert_match /^\(steadfast.+/, e.backtrace[0]
+
+    buf = []
+    e = capture_exception { Steadfast.eval_ast(ast, binding:, translate_backtrace: :top_level).() }
+    assert_kind_of MyError, e
+    assert_equal [:hi], buf
     assert_match /^#{__FILE__}:#{line}/, e.backtrace[0]
   end
 
