@@ -1,3 +1,9 @@
+# 0.11.0 2026-12-21
+
+- Add support for `translate_backtrace: :top_level` in `eval_ast`
+- Improve make_multi_write to generate a `LocalVariableWriteNode` for single var
+- Don't emit any code for unquoted `:__nop__`
+
 # 0.10.0 2026-12-10
 
 - Fix inlining of methods/procs with rescue block

@@ -3593,3 +3593,403 @@ inlined_step3 = -> {
 ```
 
 OK, so when a block argument is passed to a call that is inlined, the block node is stored, and inlined wherever it is used as a block argument. If used as a regular argument, it is converted to a proc.
+
+# 2026-12-11
+
+Transducers work is interesting, both in terms of using it as an actual DSL/API
+for doing functional programming, and also in terms of what Steadfast can do
+with such high-level usage of functional constructs. The examples/transducers.rb
+file shows how successive applications of lambdas can be used to *automatically*
+"compile" a DSL into optimized code.
+
+```ruby
+filtering(long_word).(mapping(upper_case).(conj))
+```
+
+When applying the filtering, mapping and conj methods/procs, we get:
+
+```ruby
+->(step) { # filtering(long_word) inlined
+  ->(result, element) {
+    long_word.(element) ? (step.(result, element)) : result
+  }
+}.(
+  ->(step) { #mpping(upper_case) inlined
+    ->(result, element) {
+      step.(result, upper_case.(element))
+    }
+  }.(
+    ->(a, i) { a << i } #conj
+  )
+)
+```
+
+And by successively applying the anonymous lambdas, as well as long_word and
+upper_case, we finally get:
+
+```ruby
+->(result, element) {
+  element.size > 3 ? (result << element.upcase) : result
+}
+```
+
+# 2026-12-12
+
+## Improvements to inlining
+
+For many inlined functions, there's no need to alias their lvar names, because
+they don't have any lvars, or don't ssign to lvars. For example:
+
+```ruby
+long_word = ->(s) { s.size > 3 }
+
+# We have the expression
+long_word.(element) ? 1 : 0
+
+# Right now we do:
+(
+  __1_s = element
+  __1_s.size > 3
+) ? 1 : 0
+
+# But in fact we can just do
+(
+  element.size > 3
+) ? 1 : 0
+```
+
+So actually, if there are no `LocalVariableWriteNode`s, we just need to
+substitute the arg for the param. Wht about mixed cases?
+
+```ruby
+long_word = ->(s) { len = get_max_short_len; s.size > len }
+
+# In this case too, still no need to alias s, just need to substitute it:
+(
+  __1_len = get_max_short_len
+  element.size > __1_len
+) ? 1 : 0
+```
+
+The problem may arise when we use the param multiple times, which may have
+unintended consequences, namely if the argument is a method call or an
+expression with side effects:
+
+```ruby
+calculate = ->(x, y) { (x + y) * x }
+
+# inline the following expression:
+foo(
+  calculate(idx += 1, 3)
+)
+
+# Which will inline to:
+foo(
+  ((idx += 1) + 3) * (idx += 1)
+)
+
+# In that case we do want to alias the params:
+foo(
+  (
+    __1_x, __1_y = [idx += 1, 3]
+    (__1_x + __1_y) * __1_x
+  )
+)
+```
+
+So, at least for the time being, we keep inline param aliasing as it is.
+Eventually, we might want to add an optimization for cases where no aliasing is
+needed.
+
+## The difference between inline and apply
+
+- Inline means we inline the body of a function at the callsite, aliasing
+  parameters.
+- Apply means we substitute an lvar (or more generally, any node) with a
+  substitute node. It's basically a rewrite.
+
+```ruby
+->(result, element) {
+  long_word.(element) ? result << upper_case.(element) : result
+}
+
+# applied:
+
+->(result, element) {
+  (->(s) { s.size > 3 }).(element) ? result << (->(s) { s.upcase }).(element) : result
+}
+```
+
+## Apply and variable aliasing
+
+Are there situations where we need to alias variables / params?
+
+```ruby
+outer = ->(x) { ->(y) { x + y} }
+
+# we want to apply the following:
+y = 100
+outer.(y)
+
+# if we do it naively, we'll get:
+(->(x) { ->(y) { x + y } }).(y)
+
+# if we do a beta-reduce, we get:
+->(y) { y + y } # which is incorrect
+
+# there's aliasing going on, and the answer is to reach inside and alias params
+# in nested lambdas:
+(->(x) { ->(y) { x + y } }).(y)
+#=> aliased:
+(->(__1_x) { ->(__2_y) { __1_x + __2_y } }).(y)
+
+#=>
+->(y) { y + y } # which is incorrect
+```
+
+So, when we rename (alias) lvars in a given lambda, we also rename lvars for any
+nested lambdas.
+
+# 2026-12-13
+
+## Rethinking the Steadfast API
+
+Another possibility for the Steadfast API is by extending `Prism::Node`. Taking
+a random example (from examples/pipe.rb):
+
+
+```ruby
+def convert_pipe_expression(ast)
+  ast.rewrite { |n, &b|
+    next n if !(n in Steadfast::P::CallNode(name: :>>))
+
+    call_node = n.arguments.arguments[0]
+    next n if !n in Steadfast::P::CallNode
+
+    arguments = [n.receiver.rewrite(&b), call_node.arguments]
+    call_node.rewrite(call_node.arguments => { arguments: })
+  }
+end
+```
+
+Same for all other APIs that transform ASTs:
+
+```ruby
+def __inline_rewrite_target_body__(target, lvar_prefix:)
+  body = target.body
+  if body.is_a?(P::BeginNode) && body.begin_keyword_loc.nil?
+    # fix missing begin loc
+    n2 = Steadfast.make_node('begin; end', location: body)
+    body = body.copy(begin_keyword_loc: n2.begin_keyword_loc)
+  end
+
+  body.rewrite { |n, &b|
+    case n
+    in P::LocalVariableWriteNode
+      name = :"#{lvar_prefix}#{n.name}"
+      n2 = Steadfast.make_node("#{name} = 1", lvars: [name], location: n)
+      n2.rewrite(n2 => { value: Steadfast.rewrite(n.value, &b) })
+    in P::LocalVariableReadNode
+      name = :"#{lvar_prefix}#{n.name}"
+      Steadfast.make_node(name.to_s, lvars: [name], location: n)
+    in P::LocalVariableTargetNode
+      name = :"#{lvar_prefix}#{n.name}"
+      n2 = Steadfast.make_node("#{name}, _ = 1", location: n)
+      n2.lefts[0]
+    else
+      n
+    end
+  }
+end
+```
+
+# 2026-12-14
+
+## Papercraft Annotations
+
+Papercraft has the nifty feature for debugging templates, where it inserts
+custom attributes into HTML elements such that with some CSS we can show for
+each element of the template where it comes from, and follow a link to the exact
+place in the source code that corresponds to that element.
+
+Under the planned Steadfast-based Papercraft compiler, how do we do this? And
+how do we deal with other transformations we might want to perform, such as
+inlining sub-templates, applying argument values and maybe other optimizations
+such as partial evaluation and beta reduction.
+
+The naive approach would be to do all those transformations in multiple steps:
+
+- Apply argument values
+- Inline sub-templates and calls to extensions
+- Add annotations
+- Optimize (partial evaluation, beta reduction, etc...)
+
+So, supposing we have a template where all HTML generation has already been
+inlined, we can safely annotate all receiver-less method calls. We'll need
+access to the source mapping, and we'll also need this to be pluggable, like it
+is currently in Papercraft. In Syntropy, we set the following:
+
+```ruby
+Papercraft::Compiler.html_debug_attribute_injector = ->(level, fn, line, col) {
+  {
+    'data-syntropy-level' => level,
+    'data-syntropy-fn'    => fn,
+    'data-syntropy-loc'   => "zed://file/#{fn}:#{line}:#{col}"
+  }
+}
+```
+
+We'll need something similar, but maybe it would be better just to make the
+compiler workflow *programmable*, so each step can be executed separately (also
+good for tests):
+
+```ruby
+ast2 = Papercraft::Compiler.apply(ast, arguments: **)
+ast3 = Papercraft::Compiler.inline(ast2) { |sym| ... }
+ast4 = Papercraft::Compiler.annotate_tags(ast3) { |call_node| ... }
+ast5 = Papercraft::Compiler.optimize(ast4)
+```
+
+And this could eventually be wrapped in something like:
+
+```ruby
+Papercraft::Compiler.compile(ast,
+  extensions: ...,
+  sub_templates: ...,
+  annotation_block: ->(node) { ... },
+  **
+)
+```
+
+## Caching templates in Papercraft
+
+We need a way to cache the generated source code for compiled template lambdas,
+and we also need a way to invalidate the cache. A cached compiled lambda might
+be invalidated if the external context changes, e.g. the addition/removal of
+extensions, which might happen in development mode, so we need a way to
+invalidate all cache entries when extensions are changed.
+
+Under development mode, the template itself might change, without its location
+changing (actually that's the most probable case, because normally the first
+line of the template doesn't change location).
+
+How do we determine the cache key for a template? The simplest solution would be
+to just cache by the template proc, which is also a good solution for reloading
+in development mode.
+
+The only case where this is problematic is when someone does an incorrect usage
+of Papercraft, e.g.:
+
+```ruby
+->(req) {
+  # different Proc instance on each invocation
+  html = Papercraft.render(-> { h1 "Foo" })
+  req.respond_html(html)
+}
+
+->(req) {
+  # different block instance on each invocation
+  html = Papercraft.render(template) { h1 "Foo" }
+  req.respond_html(html)
+}
+
+# The correct way to do this is:
+templ = -> { h1 "Foo" }
+->(req) {
+  html = Papercraft.render(templ)
+  req.respond_html(html)
+}
+
+# Or:
+templ2 = template.apply { h1 "Foo" }
+->(req) {
+  html = Papercraft.render(templ2)
+  req.respond_html(html)
+}
+```
+
+OK, so we cache by lambda, we let the developer do the smart thing and make
+their templates be multi-use and parametric and therefore cacheable.
+
+# 2026-12-16
+
+## Chained methods in Papercraft
+
+One possibility:
+
+```ruby
+# old syntax
+div(id: 'main') {
+  p('Hi!', class: 'soft')
+}
+
+# new syntax
+div.id('main') {
+  p.class('soft') { 'Hi!' }
+  # also accepts:
+  p(class: 'soft') { 'Hi!' }
+}
+```
+
+But is there any way to not have to say id, or class. For example, for id's we
+could do:
+
+```ruby
+div['main'] {
+  p.soft { 'Hi' }
+}
+```
+
+# 2026-12-17
+
+## Papercraft Datastar Expressions
+
+https://github.com/dynamic-alpha/hyper#expressions
+
+Hyper has this idea of expressions, where expressions are compiled to datastar-expressions:
+
+```clojure
+(let [open?*  (h/local-signal :open false)
+      query*  (h/signal :query "")]
+  [:div
+   ;; signals use atom vocabulary — exactly like in actions
+   [:button {:data-on:click (h/expr (swap! open?* not))} "Toggle"]
+   ;; → data-on:click="return (($_open = hyper_sc.not($_open)))"
+
+   [:input {:data-on:keydown
+            (h/expr (when (= evt.key "Enter")
+                      (reset! query* evt.target.value)
+                      (@post "/search")))}]
+   ;; → guard + assignment + Datastar action, in one expression
+
+   [:div {:data-show (h/expr (not= @query* ""))} "Searching…"]])
+```
+
+Another example:
+
+```clojure
+[:input {:data-on:keydown (h/expr (when (= $key "Enter")
+                                    (h/action (search! $value))))}]
+```
+
+We could do something similar in Papercraft, where:
+
+```ruby
+div {
+  input('data-on:keydown' => ds_expr {
+    action.search(value) if $key == 'Enter'
+  })
+}
+```
+
+Another example:
+
+(https://github.com/outskirtslabs/datastar-expressions)
+
+```ruby
+button('data-on-click' => js {
+  set '$person-id' => person.id
+  post '/update-person'
+})
+```
+
