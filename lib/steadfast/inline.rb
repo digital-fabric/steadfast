@@ -182,6 +182,7 @@ module Steadfast
     def __inline_rewrite_block_argument__(call_site, target, lvar_prefix:)
       block = call_site.block
       return target if !block
+      return target if block.is_a?(Steadfast::P::BlockArgumentNode)
 
       block_parameter_node = target.find { it in P::BlockParameterNode }
       return target if !block_parameter_node

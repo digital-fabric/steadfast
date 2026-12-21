@@ -407,5 +407,37 @@ class InlineCallNodeWithBlockTest < Minitest::Test
 
   def test_inline_call_node_with_block_argument
     skip
+    
+    @buf = []
+
+    div_ast = Steadfast.quote(binding) {
+      ->(&block) {
+        @buf << :div_in
+        block.()
+        @buf << :div_out
+      }
+    }
+    ast = Steadfast.quote(binding) {
+      foo = -> { @buf << 1 }
+      -> {
+        div {
+          div {
+            div(&foo)
+          }
+        }
+      }
+    }
+
+    last_inline_id = 0
+    ast2 = Steadfast.rewrite(ast) { |n, &b|
+      next n if !(n in Steadfast::P::CallNode(receiver: nil, name: :div))
+
+      n2 = Steadfast.inline_call_node(n, div_ast, lvar_prefix: "__#{last_inline_id += 1}_")
+      Steadfast.rewrite(n2, &b)
+    }
+    # puts format_src(Steadfast.to_source(ast2))
+
+    r = Steadfast.eval_ast(ast2, binding:).()
+    assert_equal [:div_in, :div_in, :div_in, 1, :div_out, :div_out, :div_out], r
   end
 end
